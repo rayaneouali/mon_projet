@@ -1,0 +1,257 @@
+@import "tailwindcss";
+
+/* =============================================================================
+   SYSTÈME DE DESIGN « NUIT »
+   Fond noir absolu, texte blanc, un seul violet pour l'action principale,
+   l'ambre pour les mises en avant. La hiérarchie vient de la taille, pas du gras.
+   ============================================================================= */
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Surfaces */
+  --color-vide: #000000;
+  --color-nuit-1: #0a0a0c;
+  --color-nuit-2: #111115;
+  --color-nuit-3: #18181d;
+  --color-nuit-4: #232329;
+
+  /* Textes */
+  --color-cendre: #9a9a9a;
+  --color-brume: #bdbdbd;
+
+  /* Accents */
+  --color-iris: #8052ff;      /* action principale + tâches de l'encadrement */
+  --color-iris-vif: #a084ff;
+  --color-safran: #ffb829;    /* mises en avant + tâches créées par un employé */
+  --color-verdant: #15846e;
+  --color-menthe: #3ddcab;    /* terminée */
+  --color-azur: #5aa9ff;      /* en cours */
+  --color-corail: #ff4d5e;    /* URGENT */
+
+  /* Échelle typographique (taille fluide : téléphone → grand écran) */
+  --text-legende: 0.75rem;
+  --text-legende--line-height: 1.5;
+  --text-display: clamp(3.25rem, 9.5vw, 7.0625rem);
+  --text-display--line-height: 0.92;
+  --text-display--letter-spacing: -0.045em;
+  --text-titre-xl: clamp(2.6rem, 6.5vw, 4.875rem);
+  --text-titre-xl--line-height: 0.98;
+  --text-titre-xl--letter-spacing: -0.04em;
+  --text-titre-l: clamp(2rem, 4.2vw, 3rem);
+  --text-titre-l--line-height: 1.05;
+  --text-titre-l--letter-spacing: -0.035em;
+  --text-titre-m: clamp(1.6rem, 3vw, 2.25rem);
+  --text-titre-m--line-height: 1.1;
+  --text-titre-m--letter-spacing: -0.03em;
+  --text-titre-s: 1.5rem;
+  --text-titre-s--line-height: 1.25;
+  --text-titre-s--letter-spacing: -0.02em;
+
+  --radius-carte: 24px;
+  --radius-champ: 14px;
+
+  --ease-doux: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ressort: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-apparition: apparition 0.7s var(--ease-doux) both;
+  --animate-glisser-haut: glisser-haut 0.45s var(--ease-doux) both;
+  --animate-glisser-droite: glisser-droite 0.45s var(--ease-doux) both;
+  --animate-fondu: fondu 0.3s ease-out both;
+  --animate-pulsation: pulsation 1.8s ease-in-out infinite;
+  --animate-lueur: lueur 2.4s ease-in-out infinite;
+
+  @keyframes apparition {
+    from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+    to   { opacity: 1; transform: none; filter: none; }
+  }
+  @keyframes glisser-haut {
+    from { opacity: 0; transform: translateY(32px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes glisser-droite {
+    from { opacity: 0; transform: translateX(40px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes fondu {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes pulsation {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.9); opacity: 0; }
+  }
+  @keyframes lueur {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-corail) 0%, transparent); }
+    50% { box-shadow: 0 0 22px 0 color-mix(in oklab, var(--color-corail) 35%, transparent); }
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Base
+   ----------------------------------------------------------------------------- */
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-vide);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--color-vide);
+    color: #fff;
+    font-family: var(--font-sans);
+    font-weight: 300;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 400;
+    text-wrap: balance;
+  }
+
+  p { text-wrap: pretty; }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-iris) 55%, transparent);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-iris-vif);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+
+  /* Barre de défilement discrète */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a31 transparent;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(1) opacity(0.55);
+    cursor: pointer;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Composants réutilisables (utilisables comme des classes Tailwind)
+   ----------------------------------------------------------------------------- */
+
+/* Petite étiquette en capitales (ex. « AUJOURD'HUI ») */
+@utility etiquette {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Le bouton violet : l'action principale d'un écran (un seul par vue). */
+@utility bouton-principal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: 9999px;
+  background: var(--color-iris);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: transform 0.25s var(--ease-ressort), background-color 0.2s, box-shadow 0.3s, opacity 0.2s;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-iris) 0%, transparent);
+  &:hover { background: var(--color-iris-vif); box-shadow: 0 8px 32px -8px color-mix(in oklab, var(--color-iris) 70%, transparent); }
+  &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+}
+
+/* Bouton secondaire, contour fin. */
+@utility bouton-contour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.7rem 1.15rem;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.25s var(--ease-ressort);
+  &:hover { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.28); }
+  &:active { transform: scale(0.97); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+}
+
+/* Bouton texte, sans contour. */
+@utility bouton-fantome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 9999px;
+  color: var(--color-cendre);
+  font-size: 0.875rem;
+  font-weight: 400;
+  transition: color 0.2s, background-color 0.2s;
+  &:hover { color: #fff; background: rgb(255 255 255 / 0.05); }
+}
+
+/* Champ de formulaire. */
+@utility champ {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-champ);
+  background: var(--color-nuit-2);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 400;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+  &::placeholder { color: #5f5f66; }
+  &:hover { border-color: rgb(255 255 255 / 0.16); }
+  &:focus { outline: none; border-color: var(--color-iris); background: var(--color-nuit-3); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-iris) 22%, transparent); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+/* Surface discrète (pour les zones denses : calendrier, listes). */
+@utility surface {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.012));
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: var(--radius-carte);
+}
+
+/* Texte en dégradé subtil pour les très grands titres. */
+@utility titre-lumineux {
+  background: linear-gradient(180deg, #ffffff 30%, rgb(255 255 255 / 0.55));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* -----------------------------------------------------------------------------
+   Accessibilité : respecter « réduire les animations » du téléphone / de l'ordinateur
+   ----------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
