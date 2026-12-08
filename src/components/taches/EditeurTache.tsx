@@ -278,8 +278,8 @@ function Formulaire({
     fermer(true);
   }
 
-  const indexOnglet = ctx.onglets.findIndex((o) => o.id === v.ongletId);
-  const nomOnglet = ctx.onglets[indexOnglet]?.nom ?? "";
+  const ongletChoisi = ctx.onglets.find((o) => o.id === v.ongletId);
+  const nomOnglet = ongletChoisi?.nom ?? "";
   const manquee = tache ? estManquee({ debut: tache.debut, statut: v.statut }) : false;
 
   return (
@@ -293,7 +293,7 @@ function Formulaire({
     >
       <EnTetePanneau
         surtitre={creation ? `Nouvelle tâche${nomOnglet ? ` · ${nomOnglet}` : ""}` : nomOnglet}
-        teinte={indexOnglet >= 0 ? teinteOnglet(indexOnglet) : undefined}
+        teinte={teinteOnglet(ongletChoisi)}
         fermer={() => fermer()}
       >
         {v.urgente && <BadgeUrgent />}
@@ -324,7 +324,6 @@ function Formulaire({
           <Section libelle="Onglet">
             <div className="flex flex-wrap gap-2">
               {ongletsProposes.map((o) => {
-                const i = ctx.onglets.findIndex((x) => x.id === o.id);
                 const actif = o.id === v.ongletId;
                 return (
                   <button
@@ -337,7 +336,7 @@ function Formulaire({
                       actif ? "border-white/80 bg-white text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
                     )}
                   >
-                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(i) }} />
+                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
                     {o.nom}
                   </button>
                 );
@@ -529,7 +528,7 @@ function Lecture({
   const [erreur, setErreur] = useState<string | null>(null);
   const [confirme, setConfirme] = useState<string | null>(null);
   const statutModifiable = peutChangerStatut(ctx, tache);
-  const indexOnglet = ctx.onglets.findIndex((o) => o.id === tache.onglet_id);
+  const ongletTache = ctx.onglets.find((o) => o.id === tache.onglet_id);
   const manquee = estManquee(tache);
 
   async function choisir(s: Statut) {
@@ -552,7 +551,7 @@ function Lecture({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <EnTetePanneau surtitre={tache.onglet?.nom ?? ""} teinte={indexOnglet >= 0 ? teinteOnglet(indexOnglet) : undefined} fermer={fermer}>
+      <EnTetePanneau surtitre={tache.onglet?.nom ?? ""} teinte={teinteOnglet(ongletTache)} fermer={fermer}>
         {tache.urgente && <BadgeUrgent />}
         {manquee && <BadgeManquee />}
       </EnTetePanneau>

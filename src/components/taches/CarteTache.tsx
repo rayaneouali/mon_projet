@@ -43,7 +43,7 @@ export function CarteTache({
   const close = statut === "terminee" || statut === "annulee";
   const manquee = estManquee(t);
   const modifiable = peutChangerStatut(ctx, t);
-  const indexOnglet = ctx.onglets.findIndex((o) => o.id === t.onglet_id);
+  const ongletTache = ctx.onglets.find((o) => o.id === t.onglet_id);
   const origine = ORIGINES[t.origine];
 
   async function choisir(s: Statut, e: React.MouseEvent) {
@@ -114,7 +114,7 @@ export function CarteTache({
           {manquee && moment !== "retard" && <BadgeManquee />}
           {montrerOnglet && t.onglet && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-brume">
-              <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(indexOnglet) }} />
+              <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ongletTache) }} />
               {t.onglet.nom}
             </span>
           )}

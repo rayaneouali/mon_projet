@@ -11,11 +11,11 @@ export type LienNavigation = {
 export function liensNavigation(ctx: Contexte): LienNavigation[] {
   return [
     { href: "/", libelle: "Accueil", type: "accueil" },
-    ...ctx.onglets.map((o, i) => ({
+    ...ctx.onglets.map((o) => ({
       href: `/onglet/${o.slug}`,
       libelle: o.nom,
       type: "onglet" as const,
-      teinte: teinteOnglet(i),
+      teinte: teinteOnglet(o),
     })),
     ...(ctx.moi.est_admin ? [{ href: "/admin", libelle: "Équipe", type: "admin" as const }] : []),
   ];

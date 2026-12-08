@@ -143,9 +143,9 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
         <div style={{ minWidth: `calc(17rem + ${onglets.length} * 15.5rem + 14rem + ${onglets.length + 1}rem + 3rem)` }}>
           <div className="grid items-center gap-4 border-b border-white/[0.06] px-6 py-4" style={{ gridTemplateColumns: colonnes }}>
             <span className="etiquette text-[0.66rem] text-cendre">Personne</span>
-            {onglets.map((o, i) => (
+            {onglets.map((o) => (
               <span key={o.id} className="etiquette flex items-center gap-2 text-[0.66rem] text-brume">
-                <span className="size-2 rounded-full" style={{ background: teinteOnglet(i) }} />
+                <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
                 {o.nom}
                 <span className="font-normal tracking-normal text-[#5f5f66]">{membres.filter((m) => m.acces[o.id]).length}</span>
               </span>
@@ -201,10 +201,10 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
             <Identite m={m} moi={m.id === moiId} />
             {!m.est_admin && (
               <div className="mt-4 space-y-3">
-                {onglets.map((o, i) => (
+                {onglets.map((o) => (
                   <div key={o.id}>
                     <span className="mb-1.5 flex items-center gap-2 text-xs text-cendre">
-                      <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(i) }} />
+                      <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(o) }} />
                       {o.nom}
                     </span>
                     <SelecteurRole

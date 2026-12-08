@@ -97,10 +97,10 @@ function Formulaire({
             <span className="text-safran">Employé</span> : voit ses tâches. <span className="text-iris-vif">Responsable</span> : voit et gère tout l&apos;onglet.
           </p>
           <div className="divide-y divide-white/[0.06] rounded-[20px] border border-white/[0.07] bg-white/[0.02]">
-            {onglets.map((o, i) => (
+            {onglets.map((o) => (
               <div key={o.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex items-center gap-2.5 text-[0.95rem]">
-                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(i) }} />
+                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
                   {o.nom}
                 </span>
                 <div className="sm:w-[19rem]">

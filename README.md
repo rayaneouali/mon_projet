@@ -152,7 +152,7 @@ Ils vérifient notamment :
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
-**Tests de l'application** : 42 tests Vitest.
+**Tests de l'application** : 46 tests Vitest.
 
 ```bash
 npm test

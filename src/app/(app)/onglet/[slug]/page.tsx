@@ -35,7 +35,7 @@ export default async function PageOnglet({ params }: Props) {
       <div className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="etiquette flex items-center gap-2 text-cendre">
-            <span className="size-2 rounded-full" style={{ background: teinteOnglet(index) }} />
+            <span className="size-2 rounded-full" style={{ background: teinteOnglet(onglet) }} />
             {sousTitre}
           </p>
           <h1 className="titre-lumineux mt-3 text-titre-xl font-light">{onglet.nom}</h1>
