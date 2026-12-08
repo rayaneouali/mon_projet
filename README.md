@@ -1,3 +1,382 @@
 # Agenda équipe
 
-Application d'agenda multi-entreprises (Next.js + Supabase). Le mode d'emploi complet arrive avec la V1.
+L'agenda partagé des sociétés de la famille. **Un onglet par société** (V1 : « Rayonnage » et « Transport ») ; un nouvel onglet s'ajoute avec **une seule ligne en base**.
+
+- **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
+- **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
+- **Tâches** : titre, début, fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT**, personne assignée. La couleur indique l'origine :
+  - ◆ violet : créée par l'encadrement ;
+  - ◆ ambre : créée par un employé.
+- **Équipe** (admin) : inviter par email, changer un rôle en un clic, retirer un accès, désactiver ou réactiver un compte.
+- Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
+
+Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
+
+---
+
+## Sommaire
+
+1. [Qui peut faire quoi](#1-qui-peut-faire-quoi)
+2. [Lancer en local](#2-lancer-en-local)
+3. [Lancer les tests](#3-lancer-les-tests)
+4. [Créer le premier admin](#4-créer-le-premier-admin)
+5. [Ajouter un onglet](#5-ajouter-un-onglet)
+6. [Mettre en ligne](#6-mettre-en-ligne)
+7. [Architecture et sécurité](#7-architecture-et-sécurité)
+
+---
+
+## 1. Qui peut faire quoi
+
+Les rôles se donnent **onglet par onglet** : une personne peut être responsable du Transport et employée du Rayonnage.
+
+|                            | Admin                    | Responsable de l'onglet                 | Employé de l'onglet                                                                 |
+| -------------------------- | ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Voir les tâches            | tout, dans tous les onglets | toutes les tâches de son onglet      | seulement celles **qui lui sont assignées** ou **qu'il a créées**                     |
+| Créer une tâche            | partout, pour n'importe qui | dans son onglet, pour un membre de l'onglet | dans son onglet, pour **lui-même** (ou sans personne assignée)                  |
+| Modifier une tâche         | tout                     | toutes les tâches de son onglet         | entièrement : ses propres tâches. Seulement le **statut** : les tâches qu'on lui a assignées |
+| Supprimer une tâche        | partout                  | dans son onglet                         | jamais (il la passe en « annulée »)                                                  |
+| Espace **Équipe**          | ✅                        | ❌                                       | ❌                                                                                    |
+| Changer un rôle / un accès | ✅                        | ❌                                       | ❌ (ni le sien, ni celui des autres)                                                  |
+
+Autres règles :
+
+- Une tâche est **manquée** quand son début est passé et qu'elle est encore « à faire ».
+- L'**origine** (encadrement ou employé) est fixée à la création et ne change plus.
+- Le premier admin se crée **uniquement par script** (voir la section 4). Les comptes ne sont jamais supprimés : on les **désactive**, et un compte désactivé ne peut plus se connecter ni rien lire.
+
+Ces règles ne sont pas de simples boutons cachés : elles sont appliquées **par la base de données elle-même** (voir la section 7).
+
+---
+
+## 2. Lancer en local
+
+### Prérequis
+
+- **Node.js 20.9 ou plus récent**.
+- **Docker** (Docker Desktop sur Mac ou Windows), installé et **démarré** : Supabase tourne en local dans des conteneurs.
+- Le reste (la ligne de commande Supabase comprise) s'installe avec le projet.
+
+### Étapes
+
+Installer les dépendances :
+
+```bash
+npm install
+```
+
+Démarrer Supabase en local. La première fois, le téléchargement prend plusieurs minutes. La base est alors créée avec les migrations et les données de démonstration.
+
+```bash
+npx supabase start
+```
+
+Copier le modèle de configuration :
+
+```bash
+cp .env.example .env.local
+```
+
+Afficher les clés locales :
+
+```bash
+npx supabase status -o env
+```
+
+Recopier dans `.env.local` :
+
+- `PUBLISHABLE_KEY` → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ;
+- `SECRET_KEY` → `SUPABASE_SECRET_KEY`.
+
+Les autres valeurs par défaut conviennent en local.
+
+Lancer l'application :
+
+```bash
+npm run dev
+```
+
+Ouvrir **http://localhost:3000**.
+
+### Comptes de démonstration
+
+Tous les comptes ont le mot de passe **`Agenda2026!`**.
+
+| Email                 | Rôle                        |
+| --------------------- | --------------------------- |
+| `patron@agenda.test`  | Admin                       |
+| `sophie@agenda.test`  | Responsable Transport       |
+| `lucas@agenda.test`   | Employé Transport           |
+| `nadia@agenda.test`   | Employée Transport          |
+| `thomas@agenda.test`  | Employé Rayonnage           |
+
+Une quinzaine de tâches sont réparties autour d'aujourd'hui : urgentes, manquées, terminées, créées par un employé ou par l'encadrement.
+
+### Outils utiles en local
+
+- **Emails** (invitations, mot de passe oublié) : aucun email ne part vraiment. Ils arrivent tous dans Mailpit : **http://127.0.0.1:54324**
+- **Supabase Studio** (tables, utilisateurs) : **http://127.0.0.1:54323**
+
+Remettre la base à zéro (migrations + données de démo) :
+
+```bash
+npm run db:reset
+```
+
+Arrêter Supabase :
+
+```bash
+npm run db:stop
+```
+
+---
+
+## 3. Lancer les tests
+
+Supabase doit être démarré pour les tests de la base.
+
+**Tests des règles d'accès (RLS)** : 78 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+
+```bash
+npm run db:test
+```
+
+Ils vérifient notamment :
+
+- un employé Transport ne voit **rien** du Rayonnage (tâches, onglet, collègues) ;
+- un employé ne voit **pas** les tâches d'un autre employé ;
+- un responsable voit **tout son onglet**, mais **rien** de l'autre ;
+- **seul l'admin** accède aux fonctions admin : gérer les accès, voir toute l'équipe ;
+- un employé ne peut **ni changer son rôle, ni s'ajouter à un onglet**, ni se déclarer admin ;
+- un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
+- « créée par » et l'origine ne peuvent pas être falsifiées ;
+- un compte désactivé ou un visiteur non connecté ne voit rien.
+
+**Tests de l'application** : 42 tests Vitest.
+
+```bash
+npm test
+```
+
+Ils vérifient que :
+
+- chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète ;
+- la clé secrète n'apparaît que dans un seul fichier, réservé au serveur ;
+- aucun composant du navigateur n'importe ce fichier.
+
+**Qualité du code** : les trois commandes suivantes doivent passer sans erreur.
+
+```bash
+npm run lint
+```
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run build
+```
+
+---
+
+## 4. Créer le premier admin
+
+Personne ne peut devenir admin depuis l'application. Le premier admin se crée **une seule fois**, depuis votre ordinateur, avec un script qui utilise la clé secrète.
+
+> En local, c'est inutile : `patron@agenda.test` est déjà admin.
+
+1. Dans `.env.local`, mettre les valeurs du projet **en ligne** : `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` (Supabase → *Project Settings* → *API Keys*) et `NEXT_PUBLIC_SITE_URL` (l'adresse publique de l'application).
+2. Lancer le script, au choix :
+
+   - **par invitation** : la personne reçoit un email et choisit son mot de passe.
+
+     ```bash
+     npm run creer-admin -- patron@entreprise.fr "Prénom Nom"
+     ```
+
+   - **directement avec un mot de passe** : pratique si les emails ne partent pas encore.
+
+     ```bash
+     npm run creer-admin -- patron@entreprise.fr "Prénom Nom" --mot-de-passe "UnMotDePasseSolide"
+     ```
+
+   Si le compte existe déjà, il est simplement promu admin.
+3. L'admin se connecte et ouvre **Équipe** pour inviter les autres personnes et choisir leur rôle dans chaque onglet.
+4. Remettre ensuite les valeurs locales dans `.env.local`, pour ne pas garder la clé secrète de production sur l'ordinateur.
+
+---
+
+## 5. Ajouter un onglet
+
+Exemple : ajouter une société « Location ».
+
+1. Créer une nouvelle migration :
+
+   ```bash
+   npx supabase migration new onglet_location
+   ```
+
+2. Dans le fichier créé (`supabase/migrations/<date>_onglet_location.sql`), écrire **une seule ligne** :
+
+   ```sql
+   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 3);
+   ```
+
+   - `slug` : l'adresse de l'onglet (`/onglet/location`), en minuscules, chiffres et tirets uniquement ;
+   - `nom` : le nom affiché ;
+   - `ordre` : la position dans la barre d'onglets.
+
+3. Appliquer la migration en local, sans effacer les données :
+
+   ```bash
+   npx supabase migration up
+   ```
+
+   Puis en production, une fois le projet lié (voir la section 6) :
+
+   ```bash
+   npx supabase db push
+   ```
+
+4. Dans **Équipe**, donner un rôle aux personnes concernées dans le nouvel onglet.
+
+Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Les règles d'accès s'appliquent automatiquement.
+
+---
+
+## 6. Mettre en ligne
+
+### a) Créer le projet Supabase
+
+1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite), de préférence dans une région européenne (Paris ou Francfort).
+2. Envoyer le schéma : tables, règles RLS, onglets. Les données de démonstration ne sont **pas** envoyées. Se connecter :
+
+   ```bash
+   npx supabase login
+   ```
+
+   Lier le projet (le `project-ref` figure dans l'adresse du tableau de bord Supabase) :
+
+   ```bash
+   npx supabase link --project-ref VOTRE_PROJECT_REF
+   ```
+
+   Envoyer les migrations :
+
+   ```bash
+   npx supabase db push
+   ```
+
+### b) Régler l'authentification (tableau de bord Supabase → *Authentication*)
+
+Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il faut le refaire à la main** :
+
+1. **Désactiver les inscriptions libres** (*Sign In / Providers* → *Allow new users to sign up* : **off**). Seules les personnes invitées peuvent entrer. Même si quelqu'un réussissait à créer un compte, la RLS ne lui donnerait accès à rien.
+2. **URL Configuration** :
+   - *Site URL* = l'adresse de l'application, par exemple `https://agenda.mon-entreprise.fr` ;
+   - *Redirect URLs* = la même adresse suivie de `/**`.
+3. **Durée des liens** : dans *Email*, régler *Email OTP Expiration* sur `86400` (24 h), pour que les invitations restent valables une journée.
+4. **Modèles d'email** (*Emails* → *Templates*) : recopier les modèles en français de ce dépôt.
+   - *Invite user* : sujet « Vous êtes invité·e sur l'agenda de l'équipe », contenu de `supabase/templates/invitation.html` ;
+   - *Reset password* : sujet « Réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
+5. **Envoi des emails (SMTP)** : *indispensable avant d'inviter l'équipe*.
+
+   Le service d'envoi fourni par défaut par Supabase sert aux essais :
+
+   - il n'envoie qu'aux adresses des membres du projet Supabase ;
+   - il ne permet que quelques emails par heure.
+
+   Configurer un vrai service dans *Emails* → *SMTP Settings*, par exemple :
+
+   | Service    | Hôte                    | Port | Identifiant              | Mot de passe     |
+   | ---------- | ----------------------- | ---- | ------------------------ | ---------------- |
+   | **Resend** | `smtp.resend.com`       | 465  | `resend`                 | une clé API Resend |
+   | **Brevo**  | `smtp-relay.brevo.com`  | 587  | l'identifiant SMTP Brevo | une clé SMTP Brevo |
+
+   Les deux ont une offre gratuite suffisante pour une équipe : à vérifier sur leur site. Il faut y **valider votre nom de domaine**, puis mettre comme expéditeur une adresse de ce domaine, par exemple `agenda@mon-entreprise.fr`.
+
+### c) Héberger l'application Next.js
+
+N'importe quel hébergeur Node.js convient : Vercel, Netlify, Render, ou un petit serveur avec `npm run build` puis `npm start`.
+
+> L'offre gratuite « Hobby » de Vercel est réservée à un usage non commercial. Pour une entreprise, prévoir l'offre payante ou un autre hébergeur.
+
+Variables d'environnement à déclarer chez l'hébergeur :
+
+| Variable                               | Valeur                                                      |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `https://VOTRE_PROJECT_REF.supabase.co`                     |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | la clé « publishable » (`sb_publishable_…`)                 |
+| `SUPABASE_SECRET_KEY`                  | la clé « secret » (`sb_secret_…`) — **variable serveur, jamais préfixée `NEXT_PUBLIC_`** |
+| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://agenda.mon-entreprise.fr` |
+| `NEXT_PUBLIC_NOM_APPLI`                | facultatif, par exemple `Agenda`                            |
+
+Ensuite :
+
+1. Créer le premier admin (section 4).
+2. Inviter l'équipe depuis **Équipe**.
+
+### d) Points d'attention de l'offre gratuite Supabase
+
+- Un projet **sans aucune activité pendant une semaine est mis en pause**. Il se relance en un clic depuis le tableau de bord. Avec un usage quotidien, cela n'arrive pas.
+- Il n'y a **pas de sauvegarde téléchargeable**. Faire de temps en temps une copie des données :
+
+  ```bash
+  npx supabase db dump --data-only -f sauvegarde.sql
+  ```
+
+### Installer l'application sur un téléphone
+
+- **iPhone** : ouvrir l'adresse dans Safari, puis *Partager* → *Sur l'écran d'accueil*.
+- **Android** : ouvrir l'adresse dans Chrome, puis menu ⋮ → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
+
+L'agenda s'ouvre alors en plein écran, comme une application.
+
+---
+
+## 7. Architecture et sécurité
+
+### Où se trouve quoi
+
+```
+supabase/
+  migrations/                 le schéma, versionné (une migration = un fichier daté)
+    …_schema.sql                 tables : onglets, profils, acces_onglets, taches
+    …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
+    …_regles_rls.sql             TOUTES les règles d'accès
+    …_onglets_initiaux.sql       les onglets Rayonnage et Transport
+  tests/                      les 78 tests pgTAP des règles d'accès
+  seed.sql                    les données de démonstration (local uniquement)
+  templates/                  les emails en français
+scripts/creer-admin.mjs       création du premier admin
+src/
+  proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
+  app/                        les pages : accueil, onglet/[slug], admin, profil, connexion…
+  components/                 l'interface : calendrier, tâches, accueil, admin, décor
+  lib/supabase/
+    navigateur.ts, serveur.ts    clients avec la session de la personne (soumis à la RLS)
+    admin.ts                     client à clé secrète — serveur uniquement
+  lib/admin/                  espace Équipe : garde, actions serveur, validation
+  lib/domaine/                règles métier, requêtes, dates (Europe/Paris)
+```
+
+### Les principes de sécurité
+
+1. **La base décide, pas l'interface.**
+   - Chaque table est protégée par la RLS (*Row Level Security*). Un visiteur non connecté n'a aucun droit.
+   - Une personne connectée n'a que ce que les règles de `…_regles_rls.sql` lui donnent, **même si elle appelle l'API Supabase directement**, sans passer par l'application.
+   - Les boutons masqués dans l'interface ne sont qu'un confort.
+2. **Les déclencheurs verrouillent ce que la RLS ne peut pas exprimer seule** :
+   - « créée par » et l'origine sont imposés par la base ;
+   - un employé ne peut changer que le statut d'une tâche créée par un autre ;
+   - la personne assignée doit être membre de l'onglet.
+3. **Droits colonne par colonne** : sur son profil, chacun ne peut modifier que son nom. `est_admin` et `actif` ne sont modifiables par aucun appel venant du navigateur.
+4. **La clé secrète ne quitte jamais le serveur.**
+   - Elle n'est utilisée que dans `src/lib/supabase/admin.ts`. Ce fichier commence par `import "server-only"` : la compilation échoue s'il est importé par un composant du navigateur.
+   - Un test vérifie aussi que la clé n'est lue nulle part ailleurs.
+   - Elle ne sert qu'à deux choses : envoyer une invitation, et bloquer ou débloquer la connexion d'un compte désactivé.
+5. **Espace Équipe : double contrôle.**
+   - Chaque action serveur commence par `exigerAdmin()`, qui relit le profil de la personne avec **sa propre session**.
+   - Les changements d'accès sont ensuite écrits avec cette même session : la RLS revérifie donc que c'est bien un admin.
+6. **Compte désactivé** : la RLS ne lui montre plus rien, et Supabase Auth bloque sa connexion.
