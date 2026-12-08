@@ -267,6 +267,10 @@ dialog.panneau-tache.panneau-sortie::backdrop { animation: fondu 0.22s ease-in r
 /* Champs date/heure : icônes natives lisibles sur fond sombre. */
 input[type="date"], input[type="time"] { color-scheme: dark; }
 
+/* Barre de chargement entre deux pages. */
+.barre-chargement { animation: barre-chargement 1.1s var(--ease-doux) infinite; }
+@keyframes barre-chargement { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
 /* -----------------------------------------------------------------------------
    Accessibilité : respecter « réduire les animations » du téléphone / de l'ordinateur
    ----------------------------------------------------------------------------- */

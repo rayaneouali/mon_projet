@@ -12,11 +12,18 @@ export default async function PageAccueil() {
   const prenom = nomAffiche(ctx.moi).split(" ")[0];
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
+      {/* Décor : planète interactive sur ordinateur, dérive discrète sur téléphone. */}
+      <ChampParticules
+        centre={{ x: 0.8, y: 0.47 }}
+        rayon={0.19}
+        densite={0.6}
+        className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-[700px] w-screen -translate-x-1/2 [mask-image:linear-gradient(180deg,transparent_8%,#000_24%,#000_58%,transparent_82%)] md:block"
+      />
       <ChampParticules
         variante="ambiant"
         densite={0.6}
-        className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[620px] w-screen -translate-x-1/2 opacity-70 [mask-image:linear-gradient(180deg,#000_40%,transparent)]"
+        className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[620px] w-screen -translate-x-1/2 opacity-70 [mask-image:linear-gradient(180deg,#000_40%,transparent)] md:hidden"
       />
       <TableauAccueil initial={accueil} prenom={prenom} />
     </div>
