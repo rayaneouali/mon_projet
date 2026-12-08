@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 
 /** Pages accessibles sans être connecté. */
-const PAGES_PUBLIQUES = ["/connexion", "/mot-de-passe-oublie", "/auth/confirmer"];
+const PAGES_PUBLIQUES = ["/connexion", "/mot-de-passe-oublie", "/auth/confirmer", "/auth/deconnexion"];
 
 function estPublique(chemin: string) {
   return PAGES_PUBLIQUES.some((p) => chemin === p || chemin.startsWith(`${p}/`));

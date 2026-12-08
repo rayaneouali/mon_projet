@@ -1,0 +1,26 @@
+import type { Contexte } from "@/lib/domaine/types";
+import { teinteOnglet } from "@/lib/domaine/onglets";
+
+export type LienNavigation = {
+  href: string;
+  libelle: string;
+  type: "accueil" | "onglet" | "admin";
+  teinte?: string;
+};
+
+export function liensNavigation(ctx: Contexte): LienNavigation[] {
+  return [
+    { href: "/", libelle: "Accueil", type: "accueil" },
+    ...ctx.onglets.map((o, i) => ({
+      href: `/onglet/${o.slug}`,
+      libelle: o.nom,
+      type: "onglet" as const,
+      teinte: teinteOnglet(i),
+    })),
+    ...(ctx.moi.est_admin ? [{ href: "/admin", libelle: "Équipe", type: "admin" as const }] : []),
+  ];
+}
+
+export function estActif(chemin: string, href: string) {
+  return href === "/" ? chemin === "/" : chemin === href || chemin.startsWith(`${href}/`);
+}

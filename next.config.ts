@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Toutes les pages dépendent de la personne connectée : rendu à la demande,
   // pas de mise en cache des données (un statut changé doit se voir tout de suite).
   poweredByHeader: false,
+  // En développement, accepter aussi http://127.0.0.1:3000 (même machine).
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     rules: {
       "*.css": {
