@@ -1,0 +1,138 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messageErreur } from "@/lib/domaine/erreurs";
+import type { Role } from "@/lib/domaine/types";
+import { AccesRefuse, exigerAdmin } from "./garde";
+import { estRole, estUuid, normaliserEmail, normaliserNom, validerAcces } from "./validation";
+
+/**
+ * Actions de l'espace admin, exécutées UNIQUEMENT sur le serveur.
+ *
+ * Chaque action commence par `exigerAdmin()`. Les changements d'accès sont
+ * écrits avec la session de l'admin : la base revérifie elle-même (RLS).
+ * Le client « super-pouvoirs » n'est utilisé que pour ce que l'API publique
+ * ne permet pas : inviter par email, activer / désactiver un compte.
+ */
+
+export type ResultatAdmin = { ok: true; message: string } | { ok: false; erreur: string };
+
+type Garde = Awaited<ReturnType<typeof exigerAdmin>>;
+
+async function enTantQuAdmin(action: (g: Garde) => Promise<ResultatAdmin>): Promise<ResultatAdmin> {
+  let garde: Garde;
+  try {
+    garde = await exigerAdmin();
+  } catch (e) {
+    if (e instanceof AccesRefuse) return { ok: false, erreur: e.message };
+    throw e;
+  }
+  try {
+    return await action(garde);
+  } catch (e) {
+    console.error("[admin]", e);
+    return { ok: false, erreur: "Une erreur inattendue est survenue. Réessayez." };
+  }
+}
+
+const refus = (erreur: string): ResultatAdmin => ({ ok: false, erreur });
+
+function lienInvitation() {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return `${site}/auth/confirmer?type=invite`;
+}
+
+function estDejaInscrit(erreur: { message?: string; code?: string }) {
+  return erreur.code === "email_exists" || /already (been )?registered|already exists/i.test(erreur.message ?? "");
+}
+
+/** Invite une personne par email et lui donne accès aux onglets choisis. */
+export async function inviter(saisie: { email: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ supabase }) => {
+    const email = normaliserEmail(saisie.email);
+    if (!email) return refus("Adresse email invalide.");
+    const nom = normaliserNom(saisie.nom);
+    const acces = validerAcces(saisie.acces);
+    if (!acces) return refus("Choisissez au moins un onglet et un rôle.");
+
+    const { data: onglets, error: eOnglets } = await supabase.from("onglets").select("id").in("id", acces.map((a) => a.ongletId));
+    if (eOnglets) return refus(messageErreur(eOnglets));
+    if ((onglets ?? []).length !== acces.length) return refus("Un des onglets choisis n'existe pas.");
+
+    const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(email, {
+      data: nom ? { nom } : {},
+      redirectTo: lienInvitation(),
+    });
+    if (error) {
+      if (estDejaInscrit(error)) return refus("Un compte existe déjà avec cette adresse email.");
+      return refus(messageErreur(error));
+    }
+
+    // Le profil est créé automatiquement par la base à la création du compte.
+    const { error: eAcces } = await supabase
+      .from("acces_onglets")
+      .insert(acces.map((a) => ({ profil_id: data.user.id, onglet_id: a.ongletId, role: a.role })));
+    if (eAcces) return refus(`Invitation envoyée, mais les accès n'ont pas pu être enregistrés : ${messageErreur(eAcces)}`);
+
+    revalidatePath("/admin");
+    return { ok: true, message: `Invitation envoyée à ${email}.` };
+  });
+}
+
+/** Renvoie l'email d'invitation à quelqu'un qui n'a pas encore activé son compte. */
+export async function renvoyerInvitation(profilId: unknown): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async () => {
+    if (!estUuid(profilId)) return refus("Personne inconnue.");
+    const admin = supabaseAdmin();
+    const { data, error } = await admin.auth.admin.getUserById(profilId);
+    if (error || !data.user?.email) return refus("Personne inconnue.");
+    if (data.user.email_confirmed_at) return refus("Cette personne a déjà activé son compte.");
+
+    const { error: eInvit } = await admin.auth.admin.inviteUserByEmail(data.user.email, { redirectTo: lienInvitation() });
+    if (eInvit) return refus(messageErreur(eInvit));
+    return { ok: true, message: `Invitation renvoyée à ${data.user.email}.` };
+  });
+}
+
+/** Donne, change ou retire (role = null) l'accès d'une personne à un onglet. */
+export async function changerRole(profilId: unknown, ongletId: unknown, role: unknown): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ supabase }) => {
+    if (!estUuid(profilId) || !estUuid(ongletId)) return refus("Paramètres invalides.");
+    if (role !== null && !estRole(role)) return refus("Rôle invalide.");
+
+    if (role === null) {
+      const { error } = await supabase.from("acces_onglets").delete().eq("profil_id", profilId).eq("onglet_id", ongletId);
+      if (error) return refus(messageErreur(error));
+      revalidatePath("/admin");
+      return { ok: true, message: "Accès retiré." };
+    }
+
+    const { error } = await supabase
+      .from("acces_onglets")
+      .upsert({ profil_id: profilId, onglet_id: ongletId, role: role as Role }, { onConflict: "profil_id,onglet_id" });
+    if (error) return refus(messageErreur(error));
+    revalidatePath("/admin");
+    return { ok: true, message: role === "responsable" ? "Désormais responsable." : "Désormais employé." };
+  });
+}
+
+/** Désactive (ou réactive) un compte. Les comptes ne sont jamais supprimés. */
+export async function changerActivation(profilId: unknown, actif: unknown): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ uid }) => {
+    if (!estUuid(profilId) || typeof actif !== "boolean") return refus("Paramètres invalides.");
+    if (profilId === uid) return refus("Vous ne pouvez pas désactiver votre propre compte.");
+
+    const admin = supabaseAdmin();
+    const { data: profil, error } = await admin.from("profils").update({ actif }).eq("id", profilId).select("email").maybeSingle();
+    if (error) return refus(messageErreur(error));
+    if (!profil) return refus("Personne inconnue.");
+
+    // Bloque aussi la connexion et le renouvellement de session côté Supabase Auth.
+    const { error: eBan } = await admin.auth.admin.updateUserById(profilId, { ban_duration: actif ? "none" : "876000h" });
+    if (eBan) return refus(messageErreur(eBan));
+
+    revalidatePath("/admin");
+    return { ok: true, message: actif ? `Compte de ${profil.email} réactivé.` : `Compte de ${profil.email} désactivé.` };
+  });
+}

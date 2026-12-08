@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Tests du garde des actions admin.
+ *
+ * On remplace les clients Supabase par des doublures qui enregistrent chaque
+ * appel. On vérifie que, pour toute personne qui n'est pas l'admin actif :
+ *  - chaque action est refusée ;
+ *  - le client « super-pouvoirs » (clé secrète) n'est JAMAIS créé ;
+ *  - aucune écriture n'est tentée.
+ */
+
+vi.mock("@/lib/supabase/serveur", () => ({ supabaseServeur: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+import { supabaseServeur } from "@/lib/supabase/serveur";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { changerActivation, changerRole, inviter, renvoyerInvitation } from "./actions";
+
+const ADMIN = "a0000000-0000-4000-8000-000000000001";
+const AUTRE = "a0000000-0000-4000-8000-000000000003";
+const ONGLET = "b0000000-0000-4000-8000-000000000001";
+
+type Journal = string[];
+
+/** Requête factice : chaque méthode est enregistrée, l'objet est « attendable ». */
+function requete(journal: Journal, table: string, resultat: () => unknown) {
+  const cible: Record<string | symbol, unknown> = {};
+  const q: unknown = new Proxy(cible, {
+    get(_, prop) {
+      if (prop === "then") {
+        return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resultat()).then(ok, ko);
+      }
+      return (...args: unknown[]) => {
+        journal.push(`${table}.${String(prop)}(${JSON.stringify(args)})`);
+        return q;
+      };
+    },
+  });
+  return q;
+}
+
+/** Client « session » factice : qui est connecté, et son profil. */
+function clientSession(journal: Journal, uid: string | null, profil: { est_admin: boolean; actif: boolean } | null) {
+  return {
+    auth: { getClaims: async () => ({ data: uid ? { claims: { sub: uid } } : null, error: null }) },
+    from: (table: string) =>
+      requete(journal, table, () => {
+        if (table === "profils") return { data: profil && uid ? { id: uid, ...profil } : null, error: null };
+        if (table === "onglets") return { data: [{ id: ONGLET }], error: null };
+        return { data: null, error: null };
+      }),
+  };
+}
+
+/** Client « super-pouvoirs » factice. */
+function clientAdmin(journal: Journal) {
+  return {
+    auth: {
+      admin: {
+        inviteUserByEmail: vi.fn(async (email: string, options: unknown) => {
+          journal.push(`auth.inviteUserByEmail(${email}, ${JSON.stringify(options)})`);
+          return { data: { user: { id: AUTRE } }, error: null };
+        }),
+        getUserById: vi.fn(async () => ({ data: { user: { id: AUTRE, email: "x@agenda.test", email_confirmed_at: null } }, error: null })),
+        updateUserById: vi.fn(async (id: string, attrs: unknown) => {
+          journal.push(`auth.updateUserById(${id}, ${JSON.stringify(attrs)})`);
+          return { data: {}, error: null };
+        }),
+      },
+    },
+    from: (table: string) => requete(journal, `admin:${table}`, () => ({ data: { email: "x@agenda.test" }, error: null })),
+  };
+}
+
+let journal: Journal;
+
+function connecter(uid: string | null, profil: { est_admin: boolean; actif: boolean } | null) {
+  vi.mocked(supabaseServeur).mockResolvedValue(clientSession(journal, uid, profil) as never);
+  vi.mocked(supabaseAdmin).mockReturnValue(clientAdmin(journal) as never);
+}
+
+const toutesLesActions = {
+  inviter: () => inviter({ email: "nouveau@agenda.test", nom: "Nouveau", acces: [{ ongletId: ONGLET, role: "employe" }] }),
+  renvoyerInvitation: () => renvoyerInvitation(AUTRE),
+  changerRole: () => changerRole(AUTRE, ONGLET, "responsable"),
+  retirerAcces: () => changerRole(AUTRE, ONGLET, null),
+  desactiver: () => changerActivation(AUTRE, false),
+  reactiver: () => changerActivation(AUTRE, true),
+};
+
+beforeEach(() => {
+  journal = [];
+  vi.mocked(supabaseServeur).mockReset();
+  vi.mocked(supabaseAdmin).mockReset();
+});
+
+describe("seul l'admin accède aux fonctions admin", () => {
+  const nonAdmins = [
+    { cas: "personne non connectée", uid: null, profil: null, message: /pas connecté/ },
+    { cas: "employé", uid: AUTRE, profil: { est_admin: false, actif: true }, message: /réservée à l'administrateur/ },
+    { cas: "responsable", uid: AUTRE, profil: { est_admin: false, actif: true }, message: /réservée à l'administrateur/ },
+    { cas: "admin désactivé", uid: ADMIN, profil: { est_admin: true, actif: false }, message: /réservée à l'administrateur/ },
+    { cas: "profil invisible (compte désactivé)", uid: AUTRE, profil: null, message: /réservée à l'administrateur/ },
+  ];
+
+  for (const { cas, uid, profil, message } of nonAdmins) {
+    for (const [nom, action] of Object.entries(toutesLesActions)) {
+      it(`${cas} : « ${nom} » est refusé sans toucher à la clé secrète`, async () => {
+        connecter(uid, profil);
+        const r = await action();
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.erreur).toMatch(message);
+        expect(supabaseAdmin).not.toHaveBeenCalled();
+        expect(journal.filter((l) => /insert|update|upsert|delete|auth\./.test(l))).toEqual([]);
+      });
+    }
+  }
+});
+
+describe("garde-fous côté admin", () => {
+  beforeEach(() => connecter(ADMIN, { est_admin: true, actif: true }));
+
+  it("l'admin ne peut pas désactiver son propre compte", async () => {
+    const r = await changerActivation(ADMIN, false);
+    expect(r).toEqual({ ok: false, erreur: "Vous ne pouvez pas désactiver votre propre compte." });
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["email invalide", { email: "pas-un-email", nom: "", acces: [{ ongletId: ONGLET, role: "employe" }] }],
+    ["aucun onglet", { email: "a@b.fr", nom: "", acces: [] }],
+    ["rôle inventé (admin)", { email: "a@b.fr", nom: "", acces: [{ ongletId: ONGLET, role: "admin" }] }],
+    ["onglet non valide", { email: "a@b.fr", nom: "", acces: [{ ongletId: "'; drop table--", role: "employe" }] }],
+  ])("invitation refusée : %s", async (_, saisie) => {
+    const r = await inviter(saisie);
+    expect(r.ok).toBe(false);
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it("on ne peut pas donner le rôle admin via changerRole", async () => {
+    const r = await changerRole(AUTRE, ONGLET, "admin");
+    expect(r).toEqual({ ok: false, erreur: "Rôle invalide." });
+    expect(journal.filter((l) => l.startsWith("acces_onglets"))).toEqual([]);
+  });
+
+  it("invitation valide : email normalisé, accès écrits avec la session de l'admin (RLS)", async () => {
+    const r = await inviter({ email: "  Julie.Roux@Agenda.TEST ", nom: " Julie  Roux ", acces: [{ ongletId: ONGLET, role: "employe" }] });
+    expect(r).toEqual({ ok: true, message: "Invitation envoyée à julie.roux@agenda.test." });
+    expect(journal.some((l) => l.startsWith("auth.inviteUserByEmail(julie.roux@agenda.test") && l.includes("Julie Roux") && l.includes("/auth/confirmer?type=invite"))).toBe(true);
+    expect(journal.some((l) => l.startsWith("acces_onglets.insert"))).toBe(true);
+    expect(journal.some((l) => l.startsWith("admin:acces_onglets"))).toBe(false);
+  });
+
+  it("désactivation : profil marqué inactif ET connexion bloquée", async () => {
+    const r = await changerActivation(AUTRE, false);
+    expect(r.ok).toBe(true);
+    expect(journal).toContain(`admin:profils.update([{"actif":false}])`);
+    expect(journal).toContain(`auth.updateUserById(${AUTRE}, {"ban_duration":"876000h"})`);
+  });
+});

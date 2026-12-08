@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import { CalendarClock, Car, Check, ExternalLink, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
@@ -8,6 +8,7 @@ import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
+import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { BadgeManquee, BadgeUrgent, PastilleStatut, PuceOrigine } from "./Marqueurs";
 import { SelecteurStatut } from "./SelecteurStatut";
 import { changerStatut, creerTache, modifierTache, supprimerTache } from "@/lib/domaine/mutations";
@@ -71,80 +72,19 @@ export function FournisseurEditeurTache({ children }: { children: React.ReactNod
 
 function PanneauTache({ ouverture, fermer }: { ouverture: Ouverture; fermer: () => void }) {
   const ctx = useContexte();
-  const refDialogue = useRef<HTMLDialogElement>(null);
-  const [fermeture, setFermeture] = useState(false);
   const [tache, setTache] = useState<Tache | null>(ouverture.mode === "edition" ? ouverture.tache : null);
-  const refSale = useRef(false);
-
-  useEffect(() => {
-    const d = refDialogue.current;
-    if (d && !d.open) {
-      d.showModal();
-      // Pas d'anneau de focus sur « Fermer » à l'ouverture : le focus va au panneau lui-même.
-      if (ouverture.mode === "edition") d.focus();
-    }
-    document.documentElement.classList.add("overflow-hidden");
-    return () => document.documentElement.classList.remove("overflow-hidden");
-  }, [ouverture.mode]);
-
-  const demanderFermeture = useCallback(
-    (forcer = false) => {
-      if (!forcer && refSale.current && !window.confirm("Abandonner les modifications non enregistrées ?")) return;
-      setFermeture(true);
-      window.setTimeout(fermer, 220);
-    },
-    [fermer],
-  );
-
   const complet = tache === null || peutModifierEntierement(ctx, tache);
 
   return (
-    <dialog
-      ref={refDialogue}
-      tabIndex={-1}
-      aria-labelledby="titre-panneau"
-      onCancel={(e) => {
-        e.preventDefault();
-        demanderFermeture();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) demanderFermeture();
-      }}
-      className={clsx(
-        "panneau-tache fixed m-0 flex max-h-none max-w-none flex-col overflow-hidden border-white/10 bg-nuit-1 p-0 text-white shadow-[0_0_120px_-20px_rgb(128_82_255/0.35)] outline-none",
-        "inset-x-0 bottom-0 top-auto h-[min(94dvh,920px)] w-full rounded-t-[28px] border-t",
-        "md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:w-[min(600px,100vw)] md:rounded-none md:rounded-l-[28px] md:border-l md:border-t-0",
-        fermeture ? "panneau-sortie" : "panneau-entree",
-      )}
-    >
-      {complet ? (
-        <Formulaire ouverture={ouverture} tache={tache} ctx={ctx} fermer={demanderFermeture} marquerSale={(s) => (refSale.current = s)} />
-      ) : (
-        <Lecture tache={tache!} ctx={ctx} fermer={demanderFermeture} surChangement={setTache} />
-      )}
-    </dialog>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* En-tête du panneau                                                  */
-/* ------------------------------------------------------------------ */
-
-function EnTetePanneau({ surtitre, teinte, fermer, children }: { surtitre: string; teinte?: string; fermer: () => void; children?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4 md:px-8 md:pt-7">
-      <div className="mx-auto h-1 w-10 rounded-full bg-white/15 md:hidden" aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 8 }} />
-      <div className="flex min-w-0 items-center gap-2.5">
-        {teinte && <span className="size-2 shrink-0 rounded-full" style={{ background: teinte }} />}
-        <span id="titre-panneau" className="etiquette truncate text-cendre">
-          {surtitre}
-        </span>
-        {children}
-      </div>
-      <button type="button" onClick={fermer} aria-label="Fermer" className="rounded-full p-2.5 text-cendre transition hover:bg-white/5 hover:text-white">
-        <X className="size-5" />
-      </button>
-    </div>
+    <Panneau fermer={fermer} focusPanneau={ouverture.mode === "edition"}>
+      {({ fermer: demanderFermeture, marquerSale }) =>
+        complet ? (
+          <Formulaire ouverture={ouverture} tache={tache} ctx={ctx} fermer={demanderFermeture} marquerSale={marquerSale} />
+        ) : (
+          <Lecture tache={tache!} ctx={ctx} fermer={demanderFermeture} surChangement={setTache} />
+        )
+      }
+    </Panneau>
   );
 }
 
