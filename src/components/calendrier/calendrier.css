@@ -1,0 +1,115 @@
+/* =============================================================================
+   Calendrier : palette « Nuit » pour le thème Forma de FullCalendar v7
+   ============================================================================= */
+
+.calendrier {
+  /* primaire = violet de l'application */
+  --fc-forma-primary: #8052ff;
+  --fc-forma-primary-over: #9470ff;
+  --fc-forma-primary-down: #a084ff;
+  --fc-forma-primary-foreground: #ffffff;
+
+  /* contenu */
+  --fc-forma-event: #8052ff;
+  --fc-forma-event-contrast: #ffffff;
+  --fc-forma-background-event: #8052ff;
+  --fc-forma-highlight: rgb(128 82 255 / 0.22);
+
+  /* fonds neutres */
+  --fc-forma-background: transparent;
+  --fc-forma-faint: rgb(255 255 255 / 0.025);
+  --fc-forma-muted: rgb(255 255 255 / 0.05);
+  --fc-forma-strong: rgb(255 255 255 / 0.09);
+  --fc-forma-stronger: rgb(255 255 255 / 0.13);
+  --fc-forma-strongest: rgb(255 255 255 / 0.18);
+
+  /* textes neutres */
+  --fc-forma-foreground: #f2f2f2;
+  --fc-forma-faint-foreground: #55555d;
+  --fc-forma-muted-foreground: #9a9a9a;
+
+  /* bordures */
+  --fc-forma-border: rgb(255 255 255 / 0.06);
+  --fc-forma-muted-border: rgb(255 255 255 / 0.045);
+  --fc-forma-strong-border: rgb(255 255 255 / 0.2);
+
+  font-weight: 400;
+}
+
+/* ---- Évènements ------------------------------------------------------------ */
+
+.calendrier .evt {
+  transition: transform 0.25s var(--ease-ressort), box-shadow 0.25s, filter 0.2s;
+  cursor: pointer;
+}
+.calendrier .evt:hover { filter: brightness(1.08); }
+
+/* Vues Jour / Semaine : blocs pleins, légère profondeur */
+.calendrier .fc-timegrid .evt,
+.calendrier [class*="timegrid"] .evt {
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 18px -10px rgb(0 0 0 / 0.9);
+}
+
+.calendrier .evt-employe { --evt-lueur: 255 184 41; }
+.calendrier .evt-encadrement { --evt-lueur: 128 82 255; }
+
+/* Urgente : liseré corail + halo */
+.calendrier .evt-urgente {
+  box-shadow: inset 3px 0 0 #ff4d5e, 0 0 0 1px rgb(255 77 94 / 0.55), 0 8px 24px -10px rgb(255 77 94 / 0.7) !important;
+}
+
+/* Manquée : contour pointillé corail */
+.calendrier .evt-manquee:not(.evt-urgente) {
+  outline: 1.5px dashed rgb(255 77 94 / 0.75);
+  outline-offset: -1.5px;
+}
+
+/* Terminée / annulée : grisée */
+.calendrier .evt-terminee,
+.calendrier .evt-annulee { box-shadow: none !important; }
+.calendrier .evt-annulee { opacity: 0.6; }
+
+.calendrier .evt-badge-urgent,
+.calendrier .evt-badge-manquee {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  padding: 0 0.4rem;
+  font-size: 0.56rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.calendrier .evt-badge-urgent { background: #ff4d5e; color: #fff; }
+.calendrier .evt-badge-manquee { border: 1px solid rgb(255 77 94 / 0.6); color: #ff8f9a; background: rgb(0 0 0 / 0.25); }
+
+.calendrier .evt-point-urgent {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #ff4d5e;
+  box-shadow: 0 0 0 2px rgb(255 77 94 / 0.25);
+}
+
+/* ---- Indicateur « maintenant » ------------------------------------------------ */
+.calendrier [class*="now-indicator"],
+.calendrier .fc-now-indicator { --fc-forma-primary: #ff4d5e; }
+
+/* ---- Liste ---------------------------------------------------------------- */
+.calendrier .evt-liste { padding: 0.15rem 0; width: 100%; }
+.calendrier :has(> .evt-liste) { flex: 1 1 0%; min-width: 0; }
+
+/* ---- Mobile ---------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .calendrier .evt-bloc { padding: 0.2rem 0.35rem; }
+  /* Liste : le jour passe au-dessus de ses tâches pour laisser toute la largeur. */
+  .calendrier .jour-liste { flex-direction: column; align-items: stretch; }
+  .calendrier .jour-liste > * { width: auto !important; max-width: 100%; min-width: 0; }
+  .calendrier .entete-jour-liste { padding-bottom: 0 !important; }
+  .calendrier .entete-jour-liste * { width: auto !important; font-size: 0.95rem !important; line-height: 1.35 !important; }
+  .calendrier .entete-jour-liste [role="link"]::first-letter { text-transform: uppercase; }
+}

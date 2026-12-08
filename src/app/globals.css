@@ -245,6 +245,29 @@
 }
 
 /* -----------------------------------------------------------------------------
+   Panneau de tâche (<dialog>) : feuille en bas sur mobile, tiroir à droite sinon
+   ----------------------------------------------------------------------------- */
+dialog.panneau-tache::backdrop {
+  background: rgb(0 0 0 / 0.62);
+  backdrop-filter: blur(6px);
+  animation: fondu 0.3s ease-out both;
+}
+dialog.panneau-tache.panneau-entree { animation: panneau-monte 0.5s var(--ease-doux) both; }
+dialog.panneau-tache.panneau-sortie { animation: panneau-descend 0.22s ease-in both; }
+dialog.panneau-tache.panneau-sortie::backdrop { animation: fondu 0.22s ease-in reverse both; }
+@keyframes panneau-monte { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes panneau-descend { from { transform: none; } to { transform: translateY(100%); } }
+@media (min-width: 48rem) {
+  dialog.panneau-tache.panneau-entree { animation-name: panneau-glisse; }
+  dialog.panneau-tache.panneau-sortie { animation-name: panneau-repart; }
+  @keyframes panneau-glisse { from { transform: translateX(100%); } to { transform: none; } }
+  @keyframes panneau-repart { from { transform: none; } to { transform: translateX(100%); } }
+}
+
+/* Champs date/heure : icônes natives lisibles sur fond sombre. */
+input[type="date"], input[type="time"] { color-scheme: dark; }
+
+/* -----------------------------------------------------------------------------
    Accessibilité : respecter « réduire les animations » du téléphone / de l'ordinateur
    ----------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
