@@ -5,10 +5,13 @@
 -- Mot de passe de tous les comptes : Agenda2026!
 --
 --   patron@agenda.test   Admin (tous les onglets)
---   sophie@agenda.test   Responsable Transport
---   lucas@agenda.test    Employé Transport
---   nadia@agenda.test    Employée Transport
---   thomas@agenda.test   Employé Rayonnage
+--   sophie@agenda.test   Responsable Transport (Poids lourd + Poids léger)
+--   lucas@agenda.test    Employé Transport · Poids lourd
+--   nadia@agenda.test    Employée Transport · Poids léger
+--   thomas@agenda.test   Employé Rack
+--
+-- Onglets : Rack, Transport (sous-onglets Poids lourd et Poids léger), TP.
+-- TP n'a encore personne : seul l'admin y voit ses tâches.
 --
 -- Les dates des tâches sont calculées par rapport à AUJOURD'HUI (heure de
 -- Paris) : il y a donc toujours des tâches manquées, du jour et à venir.
@@ -61,10 +64,11 @@ update public.profils set est_admin = true where email = 'patron@agenda.test';
 insert into public.acces_onglets (profil_id, onglet_id, role)
 select p.id, o.id, r.role::public.role_onglet
 from (values
-  ('sophie@agenda.test', 'transport', 'responsable'),
-  ('lucas@agenda.test',  'transport', 'employe'),
-  ('nadia@agenda.test',  'transport', 'employe'),
-  ('thomas@agenda.test', 'rayonnage', 'employe')
+  ('sophie@agenda.test', 'poids-lourd', 'responsable'),
+  ('sophie@agenda.test', 'poids-leger', 'responsable'),
+  ('lucas@agenda.test',  'poids-lourd', 'employe'),
+  ('nadia@agenda.test',  'poids-leger', 'employe'),
+  ('thomas@agenda.test', 'rack',        'employe')
 ) as r(email, onglet, role)
 join public.profils p on p.email = r.email
 join public.onglets o on o.slug = r.onglet;
@@ -81,77 +85,90 @@ select
   (select id from public.profils where email = t.assignee),
   (select id from public.profils where email = t.createur)
 from (values
-  -- TRANSPORT -----------------------------------------------------------------
-  ('transport', 'Livraison palettes entrepôt Bonneuil', pg_temp.a(0, '08:00'), pg_temp.a(0, '10:30'),
+  -- TRANSPORT : Poids lourd (Lucas) et Poids léger (Nadia) ---------------------
+  ('poids-lourd', 'Livraison palettes entrepôt Bonneuil', pg_temp.a(0, '08:00'), pg_temp.a(0, '10:30'),
    'Camion 19 t — FG-482-KL', 'Leroy Merlin Bonneuil', 'Rue de l''Échat, 94380 Bonneuil-sur-Marne',
    'a_faire', true, 'lucas@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Enlèvement retour client', pg_temp.a(-1, '14:00'), null,
+  ('poids-leger', 'Enlèvement retour client', pg_temp.a(-1, '14:00'), null,
    'Fourgon 20 m³', 'Mobilier Durand', '12 avenue Jean Jaurès, 94200 Ivry-sur-Seine',
    'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Contrôle technique du Master', pg_temp.a(-3, '09:00'), pg_temp.a(-3, '10:00'),
-   'Renault Master — GH-114-PA', null, 'Autosur Créteil',
+  ('poids-lourd', 'Contrôle technique du porteur', pg_temp.a(-3, '09:00'), pg_temp.a(-3, '10:00'),
+   'Porteur 12 t — GH-114-PA', null, 'Autosur Créteil',
    'a_faire', false, 'lucas@agenda.test', 'patron@agenda.test'),
 
-  ('transport', 'Chargement quai 3', pg_temp.a(0, '06:30'), pg_temp.a(0, '07:30'),
+  ('poids-lourd', 'Chargement quai 3', pg_temp.a(0, '06:30'), pg_temp.a(0, '07:30'),
    'Camion 19 t — FG-482-KL', null, null,
    'en_cours', false, 'lucas@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Plein et lavage du camion', pg_temp.a(0, '17:30'), null,
+  ('poids-lourd', 'Plein et lavage du camion', pg_temp.a(0, '17:30'), null,
    'Camion 19 t — FG-482-KL', null, 'Station Total, Valenton',
    'a_faire', false, 'lucas@agenda.test', 'lucas@agenda.test'),
 
-  ('transport', 'Tournée Rungis', pg_temp.a(1, '05:30'), pg_temp.a(1, '12:00'),
-   'Porteur 12 t', 'Halles de Rungis', '1 rue de la Tour, 94150 Rungis',
+  ('poids-leger', 'Tournée Rungis', pg_temp.a(1, '05:30'), pg_temp.a(1, '12:00'),
+   'Fourgon frigorifique 12 m³', 'Halles de Rungis', '1 rue de la Tour, 94150 Rungis',
    'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Livraison urgente pièces détachées', pg_temp.a(1, '10:00'), null,
-   'Fourgon 12 m³', 'Garage Duval', '8 rue des Artisans, 94000 Créteil',
+  ('poids-lourd', 'Livraison urgente pièces détachées', pg_temp.a(1, '10:00'), null,
+   'Porteur 12 t — GH-114-PA', 'Garage Duval', '8 rue des Artisans, 94000 Créteil',
    'a_faire', true, 'lucas@agenda.test', 'patron@agenda.test'),
 
-  ('transport', 'Récupérer les bons signés chez le client', pg_temp.a(1, '15:00'), null,
+  ('poids-leger', 'Récupérer les bons signés chez le client', pg_temp.a(1, '15:00'), null,
    null, 'Mobilier Durand', null,
    'a_faire', false, 'nadia@agenda.test', 'nadia@agenda.test'),
 
-  ('transport', 'Rendez-vous assurance flotte', pg_temp.a(2, '11:00'), null,
+  ('poids-lourd', 'Rendez-vous assurance flotte', pg_temp.a(2, '11:00'), null,
    null, null, null,
    'a_faire', false, null, 'sophie@agenda.test'),
 
-  ('transport', 'Déménagement bureaux Créteil', pg_temp.a(3, '08:00'), pg_temp.a(3, '18:00'),
-   'Porteur 12 t + Fourgon 20 m³', 'Cabinet Morel', '3 place Salvador Allende, 94000 Créteil',
+  ('poids-leger', 'Déménagement bureaux Créteil', pg_temp.a(3, '08:00'), pg_temp.a(3, '18:00'),
+   '2 fourgons 20 m³', 'Cabinet Morel', '3 place Salvador Allende, 94000 Créteil',
    'a_faire', false, 'nadia@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Livraison longue distance Lyon', pg_temp.a(5, '06:00'), pg_temp.a(6, '14:00'),
+  ('poids-lourd', 'Livraison longue distance Lyon', pg_temp.a(5, '06:00'), pg_temp.a(6, '14:00'),
    'Semi-remorque — KL-902-ZT', 'Rayonnages du Rhône', 'ZI Mi-Plaine, 69800 Saint-Priest',
    'a_faire', false, 'lucas@agenda.test', 'patron@agenda.test'),
 
-  ('transport', 'Livraison magasin Thiais', pg_temp.a(-1, '09:00'), pg_temp.a(-1, '11:00'),
+  ('poids-lourd', 'Livraison magasin Thiais', pg_temp.a(-1, '09:00'), pg_temp.a(-1, '11:00'),
    'Camion 19 t — FG-482-KL', 'Belle Épine', 'Centre commercial Belle Épine, 94320 Thiais',
    'terminee', false, 'lucas@agenda.test', 'sophie@agenda.test'),
 
-  ('transport', 'Navette aéroport annulée', pg_temp.a(-2, '07:00'), null,
+  ('poids-leger', 'Navette aéroport annulée', pg_temp.a(-2, '07:00'), null,
    'Fourgon 12 m³', 'Orly Fret', null,
    'annulee', false, 'nadia@agenda.test', 'sophie@agenda.test'),
 
-  -- RAYONNAGE -----------------------------------------------------------------
-  ('rayonnage', 'Installation rayonnage entrepôt', pg_temp.a(0, '09:00'), pg_temp.a(0, '16:00'),
+  -- RACK ----------------------------------------------------------------------
+  ('rack', 'Installation rayonnage entrepôt', pg_temp.a(0, '09:00'), pg_temp.a(0, '16:00'),
    'Utilitaire atelier', 'Brico Dépôt Vitry', '45 quai Jules Guesde, 94400 Vitry-sur-Seine',
    'en_cours', true, 'thomas@agenda.test', 'patron@agenda.test'),
 
-  ('rayonnage', 'Démontage des racks', pg_temp.a(-1, '08:00'), pg_temp.a(-1, '12:00'),
+  ('rack', 'Démontage des racks', pg_temp.a(-1, '08:00'), pg_temp.a(-1, '12:00'),
    null, 'Imprimerie Lenoir', '27 rue de Paris, 94800 Villejuif',
    'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test'),
 
-  ('rayonnage', 'Prise de cotes magasin', pg_temp.a(2, '10:00'), null,
+  ('rack', 'Prise de cotes magasin', pg_temp.a(2, '10:00'), null,
    null, 'Pharmacie du Marché', null,
    'a_faire', true, 'thomas@agenda.test', 'thomas@agenda.test'),
 
-  ('rayonnage', 'Devis rayonnage cave', pg_temp.a(4, '14:00'), null,
+  ('rack', 'Devis rayonnage cave', pg_temp.a(4, '14:00'), null,
    null, null, null,
    'a_faire', false, null, 'patron@agenda.test'),
 
-  ('rayonnage', 'Commande de lisses et échelles', pg_temp.a(9, '09:30'), null,
+  ('rack', 'Commande de lisses et échelles', pg_temp.a(9, '09:30'), null,
    null, 'Fournisseur Mecalux', null,
-   'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test')
+   'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test'),
+
+  -- TP (travaux publics) : pas encore d'équipe, tâches de l'admin -------------
+  ('tp', 'Visite de chantier VRD', pg_temp.a(0, '13:30'), pg_temp.a(0, '15:00'),
+   null, 'Mairie de Choisy-le-Roi', 'Avenue de Villeneuve-Saint-Georges, 94600 Choisy-le-Roi',
+   'a_faire', false, null, 'patron@agenda.test'),
+
+  ('tp', 'Location mini-pelle', pg_temp.a(2, '07:30'), pg_temp.a(4, '17:00'),
+   'Mini-pelle 2,5 t', 'Kiloutou Créteil', null,
+   'a_faire', false, null, 'patron@agenda.test'),
+
+  ('tp', 'Réponse appel d''offres voirie', pg_temp.a(-1, '18:00'), null,
+   null, 'Conseil départemental 94', null,
+   'a_faire', true, null, 'patron@agenda.test')
 ) as t(onglet, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee, createur);

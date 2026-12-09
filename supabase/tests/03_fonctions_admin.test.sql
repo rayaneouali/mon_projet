@@ -12,7 +12,7 @@ select tests.se_connecter('emp.t1@rls.test');
 
 select throws_ok(
   $$ insert into public.acces_onglets (profil_id, onglet_id, role)
-     values (tests.id('emp.t1@rls.test'), tests.onglet('rayonnage'), 'employe') $$,
+     values (tests.id('emp.t1@rls.test'), tests.onglet('rack'), 'employe') $$,
   '42501', null,
   'Un employé ne peut pas s''ajouter à un onglet'
 );
@@ -54,7 +54,7 @@ select tests.se_connecter('resp.transport@rls.test');
 
 select throws_ok(
   $$ insert into public.acces_onglets (profil_id, onglet_id, role)
-     values (tests.id('emp.r@rls.test'), tests.onglet('transport'), 'employe') $$,
+     values (tests.id('emp.r@rls.test'), tests.onglet('poids-lourd'), 'employe') $$,
   '42501', null,
   'Un responsable ne peut pas ajouter quelqu''un à son onglet'
 );
@@ -81,19 +81,19 @@ select tests.se_connecter('admin@rls.test');
 
 select lives_ok(
   $$ update public.acces_onglets set role = 'responsable'
-     where profil_id = tests.id('emp.t1@rls.test') and onglet_id = tests.onglet('transport') $$,
+     where profil_id = tests.id('emp.t1@rls.test') and onglet_id = tests.onglet('poids-lourd') $$,
   'L''admin peut changer un rôle en un clic'
 );
 
 select lives_ok(
   $$ insert into public.acces_onglets (profil_id, onglet_id, role)
-     values (tests.id('emp.r@rls.test'), tests.onglet('transport'), 'employe') $$,
+     values (tests.id('emp.r@rls.test'), tests.onglet('poids-lourd'), 'employe') $$,
   'L''admin peut donner accès à un onglet'
 );
 
 select lives_ok(
   $$ delete from public.acces_onglets
-     where profil_id = tests.id('emp.t2@rls.test') and onglet_id = tests.onglet('transport') $$,
+     where profil_id = tests.id('emp.t2@rls.test') and onglet_id = tests.onglet('poids-lourd') $$,
   'L''admin peut retirer l''accès à un onglet'
 );
 
@@ -108,15 +108,15 @@ select throws_ok(
 -- -----------------------------------------------------------------------------
 reset role;
 select tests.se_connecter('emp.t1@rls.test');
-select is((select count(*)::int from public.taches where onglet_id = tests.onglet('transport')), 5,
-  'Passé responsable, emp.t1 voit maintenant tout le Transport');
+select is((select count(*)::int from public.taches where onglet_id = tests.onglet('poids-lourd')), 5,
+  'Passé responsable, emp.t1 voit maintenant tout Poids lourd');
 select is((select origine::text from public.taches where titre = 'T3 créée par emp.t1'), 'employe',
   'Ses anciennes tâches gardent la couleur « employé » (origine figée)');
 
 reset role;
 select tests.se_connecter('emp.t2@rls.test');
 select is_empty($$ select 1 from public.taches $$,
-  'Accès retiré : emp.t2 ne voit plus aucune tâche du Transport');
+  'Accès retiré : emp.t2 ne voit plus aucune tâche de Poids lourd');
 
 reset role;
 update public.profils set actif = false where id = tests.id('emp.r@rls.test');

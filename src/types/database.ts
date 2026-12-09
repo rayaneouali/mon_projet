@@ -77,6 +77,7 @@ export type Database = {
           id: string;
           nom: string;
           ordre: number;
+          parent_id: string | null;
           slug: string;
         };
         ComputedFields: never;
@@ -85,6 +86,7 @@ export type Database = {
           id?: string;
           nom: string;
           ordre?: number;
+          parent_id?: string | null;
           slug: string;
         };
         Update: {
@@ -92,9 +94,18 @@ export type Database = {
           id?: string;
           nom?: string;
           ordre?: number;
+          parent_id?: string | null;
           slug?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "onglets_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "onglets";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       profils: {
         Row: {

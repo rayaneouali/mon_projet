@@ -12,13 +12,13 @@ select tests.se_connecter('emp.t1@rls.test');
 
 select lives_ok(
   $$ insert into public.taches (onglet_id, titre, debut, assignee_id)
-     values (tests.onglet('transport'), 'Créée par emp.t1 pour lui-même', now(), tests.id('emp.t1@rls.test')) $$,
+     values (tests.onglet('poids-lourd'), 'Créée par emp.t1 pour lui-même', now(), tests.id('emp.t1@rls.test')) $$,
   'Un employé peut créer une tâche pour lui-même'
 );
 
 select lives_ok(
   $$ insert into public.taches (onglet_id, titre, debut)
-     values (tests.onglet('transport'), 'Créée par emp.t1 sans assigné', now()) $$,
+     values (tests.onglet('poids-lourd'), 'Créée par emp.t1 sans assigné', now()) $$,
   'Un employé peut créer une tâche avec seulement titre + date de début'
 );
 
@@ -30,28 +30,28 @@ select results_eq(
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut, cree_par)
-     values (tests.onglet('transport'), 'Usurpation', now(), tests.id('resp.transport@rls.test')) $$,
+     values (tests.onglet('poids-lourd'), 'Usurpation', now(), tests.id('resp.transport@rls.test')) $$,
   '42501', null,
   'Un employé ne peut pas choisir le champ « créée par »'
 );
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut, origine)
-     values (tests.onglet('transport'), 'Fausse couleur', now(), 'encadrement') $$,
+     values (tests.onglet('poids-lourd'), 'Fausse couleur', now(), 'encadrement') $$,
   '42501', null,
   'Un employé ne peut pas choisir l''origine (la couleur)'
 );
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut)
-     values (tests.onglet('rayonnage'), 'Intrusion Rayonnage', now()) $$,
+     values (tests.onglet('rack'), 'Intrusion Rack', now()) $$,
   '42501', null,
-  'Un employé Transport ne peut pas créer de tâche dans le Rayonnage'
+  'Un employé Transport ne peut pas créer de tâche dans le Rack'
 );
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut, assignee_id)
-     values (tests.onglet('transport'), 'Pour un collègue', now(), tests.id('emp.t2@rls.test')) $$,
+     values (tests.onglet('poids-lourd'), 'Pour un collègue', now(), tests.id('emp.t2@rls.test')) $$,
   '42501', null,
   'Un employé ne peut pas assigner une tâche à un autre employé'
 );
@@ -92,7 +92,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ update public.taches set onglet_id = tests.onglet('rayonnage') where titre = 'T3 renommée' $$,
+  $$ update public.taches set onglet_id = tests.onglet('rack') where titre = 'T3 renommée' $$,
   '42501', null,
   'Un employé ne peut pas déplacer une tâche vers un autre onglet'
 );
@@ -116,7 +116,7 @@ select tests.se_connecter('resp.transport@rls.test');
 
 select lives_ok(
   $$ insert into public.taches (onglet_id, titre, debut, assignee_id, urgente)
-     values (tests.onglet('transport'), 'Créée par le responsable', now(), tests.id('emp.t2@rls.test'), true) $$,
+     values (tests.onglet('poids-lourd'), 'Créée par le responsable', now(), tests.id('emp.t2@rls.test'), true) $$,
   'Un responsable peut créer une tâche et l''assigner à un employé de son onglet'
 );
 
@@ -125,16 +125,16 @@ select is((select origine::text from public.taches where titre = 'Créée par le
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut, assignee_id)
-     values (tests.onglet('transport'), 'Pour quelqu''un du Rayonnage', now(), tests.id('emp.r@rls.test')) $$,
+     values (tests.onglet('poids-lourd'), 'Pour quelqu''un du Rack', now(), tests.id('emp.r@rls.test')) $$,
   '23514', 'La personne assignée n''a pas accès à cet onglet.',
   'Un responsable ne peut pas assigner une tâche à quelqu''un qui n''a pas accès à l''onglet'
 );
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut)
-     values (tests.onglet('rayonnage'), 'Intrusion Rayonnage', now()) $$,
+     values (tests.onglet('rack'), 'Intrusion Rack', now()) $$,
   '42501', null,
-  'Un responsable Transport ne peut pas créer de tâche dans le Rayonnage'
+  'Un responsable Transport ne peut pas créer de tâche dans le Rack'
 );
 
 select lives_ok(
@@ -167,12 +167,12 @@ select tests.se_connecter('admin@rls.test');
 
 select lives_ok(
   $$ insert into public.taches (onglet_id, titre, debut, assignee_id)
-     values (tests.onglet('rayonnage'), 'Créée par l''admin', now(), tests.id('emp.r@rls.test')) $$,
+     values (tests.onglet('rack'), 'Créée par l''admin', now(), tests.id('emp.r@rls.test')) $$,
   'L''admin peut créer une tâche dans n''importe quel onglet'
 );
 
 select lives_ok(
-  $$ update public.taches set onglet_id = tests.onglet('rayonnage'), assignee_id = null
+  $$ update public.taches set onglet_id = tests.onglet('rack'), assignee_id = null
      where titre = 'T2 assignée à emp.t2' $$,
   'L''admin peut déplacer une tâche vers un autre onglet'
 );
@@ -187,7 +187,7 @@ select tests.se_connecter('inactif@rls.test');
 
 select throws_ok(
   $$ insert into public.taches (onglet_id, titre, debut)
-     values (tests.onglet('transport'), 'Depuis un compte désactivé', now()) $$,
+     values (tests.onglet('poids-lourd'), 'Depuis un compte désactivé', now()) $$,
   '42501', null,
   'Un compte désactivé ne peut plus créer de tâche'
 );
