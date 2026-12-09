@@ -283,3 +283,28 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Signature vivante ---------- */
+.signature-plume { transition: opacity 0.3s ease; }
+.signature-etincelle {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.signature-vivante[data-etat="signe"] .signature-etincelle {
+  animation:
+    etincelle-eclot 0.8s var(--ease-ressort) both,
+    etincelle-scintille 3.6s ease-in-out 1.2s infinite;
+}
+@keyframes etincelle-eclot {
+  0% { opacity: 0; transform: scale(0) rotate(-70deg); }
+  55% { opacity: 1; transform: scale(1.5) rotate(10deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes etincelle-scintille {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.7; transform: scale(0.82) rotate(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signature-vivante[data-etat="signe"] .signature-etincelle { animation: none; opacity: 1; }
+}

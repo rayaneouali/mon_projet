@@ -1,6 +1,6 @@
 import { ChampParticules } from "@/components/decor/ChampParticules";
 import { Logo } from "@/components/marque/Logo";
-import { Mention } from "@/components/marque/Signature";
+import { SignatureVivante } from "@/components/marque/SignatureVivante";
 
 /** Mise en page plein écran des pages hors application (connexion, mot de passe…). */
 export default function LayoutPleinEcran({ children }: { children: React.ReactNode }) {
@@ -8,7 +8,7 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
     <div className="relative isolate min-h-dvh overflow-hidden bg-vide">
       <ChampParticules
         className="absolute inset-0 -z-10 h-full w-full"
-        centre={{ x: 0.74, y: 0.5 }}
+        centre={{ x: 0.74, y: 0.45 }}
         rayon={0.27}
         centreMobile={{ x: 0.62, y: 0.17 }}
         rayonMobile={0.3}
@@ -25,14 +25,14 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
           {children}
           {/* Téléphone : sous le formulaire. */}
           <div className="mt-12 flex justify-center md:hidden">
-            <Mention />
+            <SignatureVivante legende encre={0.7} delai={500} className="w-[230px]" />
           </div>
         </div>
       </main>
 
-      {/* Grand écran : dans le coin, sous les particules. */}
-      <div className="absolute bottom-8 right-10 hidden md:block">
-        <Mention />
+      {/* Grand écran : la signature s'écrit dans le coin, sous la planète de particules. */}
+      <div className="absolute bottom-6 right-8 hidden md:block">
+        <SignatureVivante legende encre={0.7} delai={1500} className="w-[clamp(280px,27vw,430px)]" />
       </div>
     </div>
   );
