@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ANIMATION_CAMION, CARROSSERIE, POUSSIERE, ROUE, ROUTE, creerCamion } from "./camion";
 
 /**
  * Champ de particules triangulaires dessiné sur un <canvas>.
  *  - « planete » : une sphère de triangles entourée d'un anneau incliné,
  *    qui tourne lentement et s'écarte sous le pointeur ;
+ *  - « camion » : un poids lourd (tracteur et semi-remorque) fait des mêmes
+ *    triangles, roues qui tournent sur une route qui défile ; il se balance
+ *    doucement et s'écarte lui aussi sous le pointeur (voir camion.ts) ;
  *  - « ambiant » : quelques triangles qui dérivent doucement (fond discret).
  * Respecte « réduire les animations » et se met en pause hors écran.
  */
 
-type Variante = "planete" | "ambiant";
+type Variante = "planete" | "camion" | "ambiant";
 
 type Proprietes = {
   variante?: Variante;
@@ -47,6 +51,9 @@ type Particule = {
   // dérive (variante ambiant)
   vx: number; vy: number;
   alphaBase: number;
+  // camion : nature du point et, pour une roue, son essieu
+  genre: number;
+  ex: number; ey: number; dist: number; angleRoue: number;
 };
 
 function gauss() {
@@ -73,8 +80,28 @@ function creerParticules(variante: Variante, nombre: number): Particule[] {
       vx: (Math.random() - 0.5) * 0.00006,
       vy: -0.00002 - Math.random() * 0.00006,
       alphaBase,
+      genre: -1,
+      ex: 0, ey: 0, dist: 0, angleRoue: 0,
     };
   };
+
+  if (variante === "camion") {
+    return creerCamion(nombre).map((c) => {
+      const taille =
+        c.genre === CARROSSERIE ? 1.7 + Math.random() * 1.9
+        : c.genre === ROUE ? 1.2 + Math.random() * 1.2
+        : c.genre === ROUTE ? 1.5 + Math.random() * 1.7
+        : 1.3 + Math.random() * 1.8;
+      const p = base(c.x, c.y, c.z, taille, c.alpha);
+      if (c.teinte) p.couleur = Math.max(0, PALETTE.indexOf(c.teinte));
+      p.genre = c.genre;
+      p.ex = c.essieuX;
+      p.ey = c.essieuY;
+      p.dist = c.distance;
+      p.angleRoue = c.angle;
+      return p;
+    });
+  }
 
   if (variante === "ambiant") {
     for (let i = 0; i < nombre; i++) {
@@ -145,7 +172,7 @@ export function ChampParticules({
 
     const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobile = window.innerWidth < 768;
-    const nombre = Math.round((variante === "planete" ? (mobile ? 560 : 1150) : mobile ? 60 : 130) * densite);
+    const nombre = Math.round((variante === "ambiant" ? (mobile ? 60 : 130) : mobile ? 560 : 1150) * densite);
     const particules = creerParticules(variante, nombre);
 
     let largeur = 0, hauteur = 0, ratio = 1;
@@ -178,16 +205,28 @@ export function ChampParticules({
       const c = petit && mX !== undefined && mY !== undefined ? { x: mX, y: mY } : { x: cX, y: cY };
       const r = petit && rayonMobile ? rayonMobile : rayon;
       const echelle = Math.min(largeur, hauteur) * r;
-      const cx = largeur * c.x;
-      const cy = hauteur * c.y;
+      const cx0 = largeur * c.x;
+      const cy0 = hauteur * c.y;
       const rotation = t * 0.00007;
       const cosR = Math.cos(rotation), sinR = Math.sin(rotation);
       const respiration = 1 + Math.sin(t * 0.0006) * 0.012;
+
+      // Camion : vu de trois quarts avant, un peu d'en haut, il se balance lentement.
+      const lacet = 0.42 + Math.sin(t * 0.00031) * 0.12;
+      const cosL = Math.cos(lacet), sinL = Math.sin(lacet);
+      const tangage = -0.24;
+      const cosT = Math.cos(tangage), sinT = Math.sin(tangage);
+      const rebond = reduit ? 0 : Math.sin(t * 0.0047) * 0.0035 + Math.sin(t * 0.0113) * 0.0015;
+      const { vitesseRoute, vitesseRoue, demiRoute } = ANIMATION_CAMION;
+      // Sur un écran étroit (tablette), le camion rapetisse et se décale pour rester entier.
+      const echelleCamion = Math.min(echelle, largeur * 0.12);
+      const xCamion = Math.min(cx0, largeur - echelleCamion * 2.05);
 
       for (const p of particules) {
         let sx: number, sy: number, profondeur: number, f: number;
         const progres = reduit ? 1 : facilite(Math.min(1, Math.max(0, (t - p.delai) / 1700)));
 
+        let fondu = 1;
         if (variante === "ambiant") {
           if (!reduit) {
             p.x += p.vx * 16;
@@ -200,6 +239,31 @@ export function ChampParticules({
           sy = (p.y * 0.5 + 0.5) * hauteur;
           profondeur = (p.z + 1) / 2;
           f = 0.7 + profondeur * 0.6;
+        } else if (variante === "camion") {
+          // Position du moment : roues qui tournent, route et poussière qui défilent, suspension.
+          let cx = p.x, cy = p.y;
+          if (p.genre === ROUE) {
+            const a = p.angleRoue + t * vitesseRoue;
+            cx = p.ex + Math.cos(a) * p.dist;
+            cy = p.ey + Math.sin(a) * p.dist;
+          } else if (p.genre === ROUTE || p.genre === POUSSIERE) {
+            const v = p.genre === ROUTE ? vitesseRoute : vitesseRoute * 0.55;
+            const largeur = demiRoute * 2;
+            cx = ((((p.x - t * v + demiRoute) % largeur) + largeur) % largeur) - demiRoute;
+            fondu = 1 - Math.pow(Math.abs(cx) / demiRoute, 4);
+          } else if (p.genre === CARROSSERIE) cy = p.y + rebond;
+          const x = p.x0 + (cx - p.x0) * progres;
+          const y = p.y0 + (cy - p.y0) * progres;
+          const z = p.z0 + (p.z - p.z0) * progres;
+          // lacet (autour de la verticale) puis tangage (vu d'un peu plus haut)
+          const xl = x * cosL - z * sinL;
+          const zl = x * sinL + z * cosL;
+          const yt = y * cosT - zl * sinT;
+          const zt = y * sinT + zl * cosT;
+          f = 5.5 / (5.5 - zt);
+          sx = xCamion + xl * echelleCamion * f;
+          sy = cy0 + yt * echelleCamion * f;
+          profondeur = Math.min(1, Math.max(0, (zt + 1.3) / 2.6));
         } else {
           const x = p.x0 + (p.x - p.x0) * progres;
           const y = p.y0 + (p.y - p.y0) * progres;
@@ -207,8 +271,8 @@ export function ChampParticules({
           const xr = x * cosR - z * sinR;
           const zr = x * sinR + z * cosR;
           f = 3.4 / (3.4 - zr);
-          sx = cx + xr * echelle * f * respiration;
-          sy = cy + y * echelle * f * respiration;
+          sx = cx0 + xr * echelle * f * respiration;
+          sy = cy0 + y * echelle * f * respiration;
           profondeur = Math.min(1, Math.max(0, (zr + 1.8) / 3.6));
         }
 
@@ -225,7 +289,7 @@ export function ChampParticules({
         p.ox += (cibleX - p.ox) * 0.09;
         p.oy += (cibleY - p.oy) * 0.09;
 
-        const alpha = (0.18 + profondeur * 0.82) * p.alphaBase * (variante === "planete" ? 0.25 + 0.75 * progres : 1);
+        const alpha = (0.18 + profondeur * 0.82) * p.alphaBase * fondu * (variante === "ambiant" ? 1 : 0.25 + 0.75 * progres);
         const niveau = Math.min(NIVEAUX_ALPHA - 1, Math.floor(alpha * NIVEAUX_ALPHA));
         if (niveau <= 0) continue;
         const taille = p.taille * f;

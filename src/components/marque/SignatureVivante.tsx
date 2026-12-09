@@ -140,6 +140,8 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
 
     function versTrace(clientX: number, clientY: number) {
       const r = svg.getBoundingClientRect();
+      // Signature masquée (display: none sur cette taille d'écran) : rien à éclairer.
+      if (r.width === 0 || r.height === 0) return null;
       return {
         x: VUE.x + ((clientX - r.left) / r.width) * VUE.largeur,
         y: VUE.y + ((clientY - r.top) / r.height) * VUE.hauteur,
@@ -174,8 +176,9 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
 
       // Lumière : suit la plume pendant l'écriture, puis le pointeur.
       if (etat !== "ecriture") {
-        if (pointeur.actif) {
-          const { x, y, r } = versTrace(pointeur.x, pointeur.y);
+        const position = pointeur.actif ? versTrace(pointeur.x, pointeur.y) : null;
+        if (position) {
+          const { x, y, r } = position;
           const dx = Math.max(r.left - pointeur.x, 0, pointeur.x - r.right);
           const dy = Math.max(r.top - pointeur.y, 0, pointeur.y - r.bottom);
           const distance = Math.hypot(dx, dy);

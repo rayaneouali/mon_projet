@@ -13,12 +13,13 @@ export default async function PageAccueil() {
 
   return (
     <div className="relative isolate">
-      {/* Décor : planète interactive sur ordinateur, dérive discrète sur téléphone. */}
+      {/* Décor : poids lourd interactif sur ordinateur, dérive discrète sur téléphone. */}
       <ChampParticules
-        centre={{ x: 0.8, y: 0.47 }}
-        rayon={0.19}
-        densite={0.6}
-        className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-[700px] w-screen -translate-x-1/2 [mask-image:linear-gradient(180deg,transparent_8%,#000_24%,#000_58%,transparent_82%)] md:block"
+        variante="camion"
+        centre={{ x: 0.79, y: 0.42 }}
+        rayon={0.205}
+        densite={1.6}
+        className="pointer-events-none absolute -top-28 left-1/2 -z-10 hidden h-[700px] w-screen -translate-x-1/2 [mask-image:linear-gradient(180deg,transparent_6%,#000_20%,#000_64%,transparent_86%)] md:block"
       />
       <ChampParticules
         variante="ambiant"
