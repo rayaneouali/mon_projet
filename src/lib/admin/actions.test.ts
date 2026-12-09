@@ -21,6 +21,17 @@ import { changerActivation, changerRole, inviter, renvoyerInvitation } from "./a
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const AUTRE = "a0000000-0000-4000-8000-000000000003";
 const ONGLET = "b0000000-0000-4000-8000-000000000001";
+const TRANSPORT = "b0000000-0000-4000-8000-000000000002";
+const POIDS_LOURD = "b0000000-0000-4000-8000-000000000003";
+const POIDS_LEGER = "b0000000-0000-4000-8000-000000000004";
+
+/** Les onglets en base : Rack (ONGLET) et Transport, qui contient Poids lourd et Poids léger. */
+const ONGLETS_EN_BASE = [
+  { id: ONGLET, nom: "Rack", parent_id: null },
+  { id: TRANSPORT, nom: "Transport", parent_id: null },
+  { id: POIDS_LOURD, nom: "Poids lourd", parent_id: TRANSPORT },
+  { id: POIDS_LEGER, nom: "Poids léger", parent_id: TRANSPORT },
+];
 
 type Journal = string[];
 
@@ -48,7 +59,7 @@ function clientSession(journal: Journal, uid: string | null, profil: { est_admin
     from: (table: string) =>
       requete(journal, table, () => {
         if (table === "profils") return { data: profil && uid ? { id: uid, ...profil } : null, error: null };
-        if (table === "onglets") return { data: [{ id: ONGLET }], error: null };
+        if (table === "onglets") return { data: ONGLETS_EN_BASE, error: null };
         return { data: null, error: null };
       }),
   };
@@ -151,6 +162,43 @@ describe("garde-fous côté admin", () => {
     expect(journal.some((l) => l.startsWith("auth.inviteUserByEmail(julie.roux@agenda.test") && l.includes("Julie Roux") && l.includes("/auth/confirmer?type=invite"))).toBe(true);
     expect(journal.some((l) => l.startsWith("acces_onglets.insert"))).toBe(true);
     expect(journal.some((l) => l.startsWith("admin:acces_onglets"))).toBe(false);
+  });
+
+  it("accès « Transport » en 1 clic : le même rôle sur les deux sous-onglets, en une seule requête", async () => {
+    const r = await changerRole(AUTRE, TRANSPORT, "responsable");
+    expect(r).toEqual({ ok: true, message: "Désormais responsable sur tout Transport." });
+    const ecritures = journal.filter((l) => /^acces_onglets\.(insert|upsert|update|delete)/.test(l));
+    expect(ecritures).toHaveLength(1);
+    expect(ecritures[0]).toContain(`{"profil_id":"${AUTRE}","onglet_id":"${POIDS_LOURD}","role":"responsable"}`);
+    expect(ecritures[0]).toContain(`{"profil_id":"${AUTRE}","onglet_id":"${POIDS_LEGER}","role":"responsable"}`);
+    expect(ecritures[0]).not.toContain(TRANSPORT);
+  });
+
+  it("retirer l'accès « Transport » le retire des deux sous-onglets", async () => {
+    const r = await changerRole(AUTRE, TRANSPORT, null);
+    expect(r).toEqual({ ok: true, message: "Accès retiré sur tout Transport." });
+    expect(journal).toContain(`acces_onglets.in(["onglet_id",["${POIDS_LOURD}","${POIDS_LEGER}"]])`);
+  });
+
+  it("un sous-onglet se règle seul", async () => {
+    const r = await changerRole(AUTRE, POIDS_LEGER, "employe");
+    expect(r).toEqual({ ok: true, message: "Désormais employé." });
+    expect(journal.some((l) => l.startsWith("acces_onglets.upsert") && l.includes(POIDS_LEGER) && !l.includes(POIDS_LOURD))).toBe(true);
+  });
+
+  it("un onglet inconnu est refusé", async () => {
+    const r = await changerRole(AUTRE, "b0000000-0000-4000-8000-0000000000ff", "employe");
+    expect(r).toEqual({ ok: false, erreur: "Onglet inconnu." });
+    expect(journal.filter((l) => l.startsWith("acces_onglets"))).toEqual([]);
+  });
+
+  it("invitation avec l'accès « Transport » : accès créés sur les deux sous-onglets", async () => {
+    const r = await inviter({ email: "a@b.fr", nom: "", acces: [{ ongletId: TRANSPORT, role: "employe" }] });
+    expect(r.ok).toBe(true);
+    const insertion = journal.find((l) => l.startsWith("acces_onglets.insert"));
+    expect(insertion).toContain(POIDS_LOURD);
+    expect(insertion).toContain(POIDS_LEGER);
+    expect(insertion).not.toContain(TRANSPORT);
   });
 
   it("désactivation : profil marqué inactif ET connexion bloquée", async () => {

@@ -6,6 +6,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { Avatar } from "@/components/ui/Avatar";
 import { ROLES, nomAffiche } from "@/lib/domaine/libelles";
+import { nomComplet, ongletsFinaux } from "@/lib/domaine/onglets";
 
 export function MenuCompte() {
   const ctx = useContexte();
@@ -27,7 +28,7 @@ export function MenuCompte() {
 
   const roles = ctx.moi.est_admin
     ? [{ onglet: "Tous les onglets", role: "Administrateur" }]
-    : ctx.onglets.map((o) => ({ onglet: o.nom, role: ctx.mesRoles[o.id] ? ROLES[ctx.mesRoles[o.id]] : "—" }));
+    : ongletsFinaux(ctx.onglets).map((o) => ({ onglet: nomComplet(ctx.onglets, o), role: ctx.mesRoles[o.id] ? ROLES[ctx.mesRoles[o.id]] : "—" }));
 
   return (
     <div ref={ref} className="relative">

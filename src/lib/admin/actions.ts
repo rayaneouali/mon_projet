@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { messageErreur } from "@/lib/domaine/erreurs";
 import type { Role } from "@/lib/domaine/types";
 import { AccesRefuse, exigerAdmin } from "./garde";
-import { estRole, estUuid, normaliserEmail, normaliserNom, validerAcces } from "./validation";
+import { developperAcces, estRole, estUuid, normaliserEmail, normaliserNom, validerAcces } from "./validation";
 
 /**
  * Actions de l'espace admin, exécutées UNIQUEMENT sur le serveur.
@@ -47,18 +47,23 @@ function estDejaInscrit(erreur: { message?: string; code?: string }) {
   return erreur.code === "email_exists" || /already (been )?registered|already exists/i.test(erreur.message ?? "");
 }
 
-/** Invite une personne par email et lui donne accès aux onglets choisis. */
+/**
+ * Invite une personne par email et lui donne accès aux onglets choisis.
+ * Un accès sur un onglet qui a des sous-onglets (Transport) est donné sur
+ * chacun de ses sous-onglets (Poids lourd et Poids léger), avec le même rôle.
+ */
 export async function inviter(saisie: { email: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
   return enTantQuAdmin(async ({ supabase }) => {
     const email = normaliserEmail(saisie.email);
     if (!email) return refus("Adresse email invalide.");
     const nom = normaliserNom(saisie.nom);
-    const acces = validerAcces(saisie.acces);
-    if (!acces) return refus("Choisissez au moins un onglet et un rôle.");
+    const demandes = validerAcces(saisie.acces);
+    if (!demandes) return refus("Choisissez au moins un onglet et un rôle.");
 
-    const { data: onglets, error: eOnglets } = await supabase.from("onglets").select("id").in("id", acces.map((a) => a.ongletId));
+    const { data: onglets, error: eOnglets } = await supabase.from("onglets").select("id, parent_id");
     if (eOnglets) return refus(messageErreur(eOnglets));
-    if ((onglets ?? []).length !== acces.length) return refus("Un des onglets choisis n'existe pas.");
+    const acces = developperAcces(demandes, onglets ?? []);
+    if (!acces) return refus("Un des onglets choisis n'existe pas.");
 
     const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(email, {
       data: nom ? { nom } : {},
@@ -95,25 +100,43 @@ export async function renvoyerInvitation(profilId: unknown): Promise<ResultatAdm
   });
 }
 
-/** Donne, change ou retire (role = null) l'accès d'une personne à un onglet. */
+/**
+ * Donne, change ou retire (role = null) l'accès d'une personne à un onglet.
+ * Sur un onglet qui a des sous-onglets (Transport), le changement s'applique
+ * en une seule requête à tous ses sous-onglets : l'accès « Transport » en 1 clic.
+ */
 export async function changerRole(profilId: unknown, ongletId: unknown, role: unknown): Promise<ResultatAdmin> {
   return enTantQuAdmin(async ({ supabase }) => {
     if (!estUuid(profilId) || !estUuid(ongletId)) return refus("Paramètres invalides.");
     if (role !== null && !estRole(role)) return refus("Rôle invalide.");
 
+    const { data: lignes, error: eOnglets } = await supabase
+      .from("onglets")
+      .select("id, nom, parent_id")
+      .or(`id.eq.${ongletId},parent_id.eq.${ongletId}`);
+    if (eOnglets) return refus(messageErreur(eOnglets));
+    const onglet = (lignes ?? []).find((o) => o.id === ongletId);
+    if (!onglet) return refus("Onglet inconnu.");
+    const enfants = (lignes ?? []).filter((o) => o.parent_id === ongletId);
+    const cibles = enfants.length > 0 ? enfants.map((o) => o.id) : [ongletId];
+    const portee = enfants.length > 0 ? ` sur tout ${onglet.nom}` : "";
+
     if (role === null) {
-      const { error } = await supabase.from("acces_onglets").delete().eq("profil_id", profilId).eq("onglet_id", ongletId);
+      const { error } = await supabase.from("acces_onglets").delete().eq("profil_id", profilId).in("onglet_id", cibles);
       if (error) return refus(messageErreur(error));
       revalidatePath("/admin");
-      return { ok: true, message: "Accès retiré." };
+      return { ok: true, message: `Accès retiré${portee}.` };
     }
 
     const { error } = await supabase
       .from("acces_onglets")
-      .upsert({ profil_id: profilId, onglet_id: ongletId, role: role as Role }, { onConflict: "profil_id,onglet_id" });
+      .upsert(
+        cibles.map((id) => ({ profil_id: profilId, onglet_id: id, role: role as Role })),
+        { onConflict: "profil_id,onglet_id" },
+      );
     if (error) return refus(messageErreur(error));
     revalidatePath("/admin");
-    return { ok: true, message: role === "responsable" ? "Désormais responsable." : "Désormais employé." };
+    return { ok: true, message: `${role === "responsable" ? "Désormais responsable" : "Désormais employé"}${portee}.` };
   });
 }
 

@@ -86,6 +86,41 @@
 .calendrier .evt-badge-urgent { background: #ff4d5e; color: #fff; }
 .calendrier .evt-badge-manquee { border: 1px solid rgb(255 77 94 / 0.6); color: #ff8f9a; background: rgb(0 0 0 / 0.25); }
 
+/* Catégorie (sous-onglet) dans la vue combinée : « Poids lourd », « Poids léger »… */
+.calendrier .evt-categorie {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  flex-shrink: 1;
+  border-radius: 9999px;
+  padding: 0 0.42rem 0 0.32rem;
+  font-size: 0.58rem;
+  line-height: 1rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgb(0 0 0 / 0.32);
+  color: #fff;
+}
+.calendrier .evt-liste .evt-categorie { background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.1); color: #c9c9d1; }
+.calendrier .evt-categorie > i,
+.calendrier .evt-point-categorie {
+  width: 0.42rem;
+  height: 0.42rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.35);
+}
+
+/* Sur téléphone, la vue Mois est trop étroite : la catégorie se lit avec le filtre. */
+@media (max-width: 767px) {
+  .calendrier .evt-mois .evt-point-categorie { display: none; }
+}
+
 .calendrier .evt-point-urgent {
   width: 0.45rem;
   height: 0.45rem;

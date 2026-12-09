@@ -14,7 +14,7 @@ import { estManquee } from "@/lib/domaine/requetes";
 import { heure, jourRelatif, plageHoraire } from "@/lib/domaine/dates";
 import { libelleStatut, nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
 import { peutChangerStatut } from "@/lib/domaine/regles";
-import { teinteOnglet } from "@/lib/domaine/onglets";
+import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Statut, Tache } from "@/lib/domaine/types";
 
 /**
@@ -114,8 +114,8 @@ export function CarteTache({
           {manquee && moment !== "retard" && <BadgeManquee />}
           {montrerOnglet && t.onglet && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-brume">
-              <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ongletTache) }} />
-              {t.onglet.nom}
+              <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ctx.onglets, ongletTache) }} />
+              {ongletTache ? nomComplet(ctx.onglets, ongletTache) : t.onglet.nom}
             </span>
           )}
           <span className="text-[0.8rem] text-cendre">{quand}</span>

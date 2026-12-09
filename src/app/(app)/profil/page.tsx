@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { chargerContexte } from "@/lib/contexte";
 import { ROLES } from "@/lib/domaine/libelles";
-import { teinteOnglet } from "@/lib/domaine/onglets";
+import { nomComplet, ongletsFinaux, teinteOnglet } from "@/lib/domaine/onglets";
 import { FormulairesProfil } from "./FormulairesProfil";
 
 export const metadata: Metadata = { title: "Mon profil" };
@@ -28,11 +28,11 @@ export default async function PageProfil() {
               <span className="etiquette text-iris-vif">Administrateur</span>
             </div>
           ) : (
-            ctx.onglets.map((o) => (
+            ongletsFinaux(ctx.onglets).map((o) => (
               <div key={o.id} className="flex items-center justify-between rounded-2xl border border-white/[0.07] px-4 py-3">
                 <span className="flex items-center gap-3">
-                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
-                  {o.nom}
+                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />
+                  {nomComplet(ctx.onglets, o)}
                 </span>
                 <span className="etiquette text-brume">{ROLES[ctx.mesRoles[o.id]]}</span>
               </div>

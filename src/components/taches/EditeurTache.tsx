@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
 import { CalendarClock, Car, Check, ExternalLink, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
@@ -18,12 +18,14 @@ import { libelleStatut, nomAffiche, ORIGINES, ROLES } from "@/lib/domaine/libell
 import {
   assignablesDans,
   estEncadrement,
+  ongletParDefaut,
   ongletsCreables,
+  ongletsEncadres,
   peutChangerStatut,
   peutModifierEntierement,
   peutSupprimer,
 } from "@/lib/domaine/regles";
-import { teinteOnglet } from "@/lib/domaine/onglets";
+import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Contexte, SaisieTache, Statut, Tache } from "@/lib/domaine/types";
 
 /* ------------------------------------------------------------------ */
@@ -175,10 +177,12 @@ function Formulaire({
 }) {
   const { notifier } = useNotifications();
   const chemin = usePathname();
-  const ongletCourant = useMemo(() => {
-    const slug = chemin.match(/^\/onglet\/([^/]+)/)?.[1];
-    return ctx.onglets.find((o) => o.slug === slug)?.id ?? null;
-  }, [chemin, ctx.onglets]);
+  const parametres = useSearchParams();
+  const sous = parametres.get("sous");
+  const ongletCourant = useMemo(
+    () => ongletParDefaut(ctx, chemin.match(/^\/onglet\/([^/]+)/)?.[1] ?? null, sous),
+    [chemin, sous, ctx],
+  );
 
   const initiales = useMemo(() => valeursInitiales(ouverture, ctx, ongletCourant), [ouverture, ctx, ongletCourant]);
   const [v, setV] = useState<Valeurs>(initiales);
@@ -207,7 +211,7 @@ function Formulaire({
   const ongletsProposes = creation
     ? ongletsCreables(ctx)
     : estEncadrement(ctx, v.ongletId) || estEncadrement(ctx, initiales.ongletId)
-      ? ctx.onglets.filter((o) => estEncadrement(ctx, o.id))
+      ? ongletsEncadres(ctx)
       : ctx.onglets.filter((o) => o.id === v.ongletId);
 
   const assignables = v.ongletId ? assignablesDans(ctx, v.ongletId) : [];
@@ -279,7 +283,7 @@ function Formulaire({
   }
 
   const ongletChoisi = ctx.onglets.find((o) => o.id === v.ongletId);
-  const nomOnglet = ongletChoisi?.nom ?? "";
+  const nomOnglet = nomComplet(ctx.onglets, ongletChoisi);
   const manquee = tache ? estManquee({ debut: tache.debut, statut: v.statut }) : false;
 
   return (
@@ -293,7 +297,7 @@ function Formulaire({
     >
       <EnTetePanneau
         surtitre={creation ? `Nouvelle tâche${nomOnglet ? ` · ${nomOnglet}` : ""}` : nomOnglet}
-        teinte={teinteOnglet(ongletChoisi)}
+        teinte={teinteOnglet(ctx.onglets, ongletChoisi)}
         fermer={() => fermer()}
       >
         {v.urgente && <BadgeUrgent />}
@@ -336,8 +340,8 @@ function Formulaire({
                       actif ? "border-white/80 bg-white text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
                     )}
                   >
-                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
-                    {o.nom}
+                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />
+                    {nomComplet(ctx.onglets, o)}
                   </button>
                 );
               })}
@@ -551,7 +555,11 @@ function Lecture({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <EnTetePanneau surtitre={tache.onglet?.nom ?? ""} teinte={teinteOnglet(ongletTache)} fermer={fermer}>
+      <EnTetePanneau
+        surtitre={ongletTache ? nomComplet(ctx.onglets, ongletTache) : (tache.onglet?.nom ?? "")}
+        teinte={teinteOnglet(ctx.onglets, ongletTache)}
+        fermer={fermer}
+      >
         {tache.urgente && <BadgeUrgent />}
         {manquee && <BadgeManquee />}
       </EnTetePanneau>

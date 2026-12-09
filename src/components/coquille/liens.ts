@@ -1,5 +1,5 @@
 import type { Contexte } from "@/lib/domaine/types";
-import { teinteOnglet } from "@/lib/domaine/onglets";
+import { ongletsPrincipaux, teinteOnglet } from "@/lib/domaine/onglets";
 
 export type LienNavigation = {
   href: string;
@@ -11,11 +11,12 @@ export type LienNavigation = {
 export function liensNavigation(ctx: Contexte): LienNavigation[] {
   return [
     { href: "/", libelle: "Accueil", type: "accueil" },
-    ...ctx.onglets.map((o) => ({
+    // Seuls les onglets principaux : « Transport » regroupe Poids lourd et Poids léger.
+    ...ongletsPrincipaux(ctx.onglets).map((o) => ({
       href: `/onglet/${o.slug}`,
       libelle: o.nom,
       type: "onglet" as const,
-      teinte: teinteOnglet(o),
+      teinte: teinteOnglet(ctx.onglets, o),
     })),
     ...(ctx.moi.est_admin ? [{ href: "/admin", libelle: "Équipe", type: "admin" as const }] : []),
   ];

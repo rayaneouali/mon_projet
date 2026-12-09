@@ -24,8 +24,9 @@ import { tachesPeriode, estManquee, type FiltresCalendrier } from "@/lib/domaine
 import { modifierTache } from "@/lib/domaine/mutations";
 import { FUSEAU, jourCourt, versParis } from "@/lib/domaine/dates";
 import { nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
-import { assignablesDans, estEncadrement, peutModifierEntierement } from "@/lib/domaine/regles";
-import type { Tache } from "@/lib/domaine/types";
+import { assignablesDans, estEncadrement, peutCreerDans, peutModifierEntierement } from "@/lib/domaine/regles";
+import { teinteOnglet } from "@/lib/domaine/onglets";
+import type { Onglet, PersonneResume, Tache } from "@/lib/domaine/types";
 
 type Vue = "timeGridDay" | "timeGridWeek" | "dayGridMonth" | "listWeek";
 
@@ -91,6 +92,9 @@ function titrePeriode(vue: Vue, debut: Date, finExclue: Date, court = false) {
   return `${d.toFormat("d LLL yyyy")} – ${f.toFormat("d LLL yyyy")}`;
 }
 
+/** Le nom et la couleur du sous-onglet d'une tâche, dans la vue combinée. */
+type Categorie = { nom: string; teinte?: string };
+
 /** Transforme une tâche en évènement FullCalendar. */
 function versEvenement(t: Tache, modifiable: boolean): EventInput {
   const close = t.statut === "terminee" || t.statut === "annulee";
@@ -113,12 +117,40 @@ function versEvenement(t: Tache, modifiable: boolean): EventInput {
   };
 }
 
-export function Calendrier({ ongletId }: { ongletId: string }) {
+type Props = {
+  /** Les onglets finaux affichés : [Rack], ou [Poids lourd, Poids léger] pour Transport. */
+  onglets: Onglet[];
+  /** Vue combinée d'un onglet qui a des sous-onglets : chaque tâche affiche sa catégorie. */
+  categories: boolean;
+  /** Sous-onglet présélectionné (slug), par exemple depuis /onglet/transport?sous=poids-lourd. */
+  sousInitial: string | null;
+};
+
+export function Calendrier({ onglets, categories, sousInitial }: Props) {
   const ctx = useContexte();
   const { notifier } = useNotifications();
   const { creer, ouvrir } = useEditeurTache();
   const refCal = useRef<CalendarRef>(null);
-  const encadrement = estEncadrement(ctx, ongletId);
+
+  // Filtre « Tout / Poids lourd / Poids léger » (gardé dans l'adresse pour un rechargement).
+  const [sous, setSous] = useState<string | null>(sousInitial);
+  const choisirSous = (slug: string | null) => {
+    setSous(slug);
+    const url = new URL(window.location.href);
+    if (slug) url.searchParams.set("sous", slug);
+    else url.searchParams.delete("sous");
+    window.history.replaceState(null, "", url);
+  };
+  const ongletsVus = useMemo(() => (sous ? onglets.filter((o) => o.slug === sous) : onglets), [onglets, sous]);
+  const cleOnglets = ongletsVus.map((o) => o.id).join(",");
+  const ongletCreation = ongletsVus.find((o) => peutCreerDans(ctx, o.id))?.id;
+  const encadrement = ongletsVus.some((o) => estEncadrement(ctx, o.id));
+
+  const tousOnglets = ctx.onglets;
+  const categoriesParId = useMemo(
+    () => (categories ? new Map<string, Categorie>(onglets.map((o) => [o.id, { nom: o.nom, teinte: teinteOnglet(tousOnglets, o) }])) : null),
+    [categories, onglets, tousOnglets],
+  );
 
   const [vue, setVue] = useState<Vue>(vueInitiale);
   const [titre, setTitre] = useState("");
@@ -139,15 +171,20 @@ export function Calendrier({ ongletId }: { ongletId: string }) {
   // Source des évènements : les règles RLS ne renvoient que ce que je peux voir.
   const source = useCallback(
     async (info: EventSourceFuncInfo) => {
-      const taches = await tachesPeriode(supabaseNavigateur(), ongletId, info.start, info.end, filtres, ctx.moi.id);
+      const taches = await tachesPeriode(supabaseNavigateur(), cleOnglets.split(","), info.start, info.end, filtres, ctx.moi.id);
       return taches.map((t) => versEvenement(t, peutModifierEntierement(ctx, t)));
     },
-    [ongletId, filtres, ctx],
+    [cleOnglets, filtres, ctx],
   );
 
   useChangementsTaches(() => api()?.refetchEvents());
 
-  const assignables = useMemo(() => assignablesDans(ctx, ongletId), [ctx, ongletId]);
+  // Personnes assignables dans au moins un des onglets affichés (sans doublon).
+  const assignables = useMemo(() => {
+    const vus = new Map<string, PersonneResume>();
+    for (const o of ongletsVus) for (const p of assignablesDans(ctx, o.id)) vus.set(p.id, p);
+    return [...vus.values()];
+  }, [ctx, ongletsVus]);
   const nbFiltres = (filtres.portee === "mes" ? 1 : 0) + (filtres.assignee ? 1 : 0) + (filtres.masquerTerminees ? 1 : 0);
 
   async function deplacer(info: { event: { id: string; start: Date | null; end: Date | null; extendedProps: Record<string, unknown> }; revert: () => void }, verbe: string) {
@@ -167,12 +204,43 @@ export function Calendrier({ ongletId }: { ongletId: string }) {
     });
   }
 
-  const contenu = useCallback((arg: EventDisplayInfo) => <ContenuEvenement arg={arg} moiId={ctx.moi.id} />, [ctx.moi.id]);
+  const contenu = useCallback(
+    (arg: EventDisplayInfo) => {
+      const t = arg.event.extendedProps.tache as Tache | undefined;
+      return <ContenuEvenement arg={arg} moiId={ctx.moi.id} categorie={t ? categoriesParId?.get(t.onglet_id) : undefined} />;
+    },
+    [ctx.moi.id, categoriesParId],
+  );
 
   const grille = vue.startsWith("timeGrid");
 
   return (
     <div className="calendrier">
+      {/* Catégories : Tout / Poids lourd / Poids léger */}
+      {categories && onglets.length > 1 && (
+        <div role="tablist" aria-label="Catégorie" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 md:mb-4">
+          {[null, ...onglets].map((o) => {
+            const actif = (o?.slug ?? null) === sous;
+            return (
+              <button
+                key={o?.id ?? "tout"}
+                role="tab"
+                type="button"
+                aria-selected={actif}
+                onClick={() => choisirSous(o?.slug ?? null)}
+                className={clsx(
+                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.85rem] transition-all duration-300",
+                  actif ? "border-white/80 bg-white font-medium text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
+                )}
+              >
+                {o && <span className="size-2 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />}
+                {o ? o.nom : "Tout"}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Barre d'outils */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2">
@@ -347,9 +415,9 @@ export function Calendrier({ ongletId }: { ongletId: string }) {
               if (info.allDay) {
                 // Clic sur un jour (vue Mois) : on propose 8 h ce jour-là.
                 const jour = versParis(info.startStr.slice(0, 10)).set({ hour: 8 });
-                creer({ ongletId, debut: jour.toUTC().toISO()! });
+                creer({ ongletId: ongletCreation, debut: jour.toUTC().toISO()! });
               } else {
-                creer({ ongletId, debut, fin: duree > 30 * 60_000 ? info.end.toISOString() : null });
+                creer({ ongletId: ongletCreation, debut, fin: duree > 30 * 60_000 ? info.end.toISOString() : null });
               }
             }}
             eventDrop={(info) => deplacer(info, "déplacée au")}
@@ -364,7 +432,7 @@ export function Calendrier({ ongletId }: { ongletId: string }) {
 /* Rendu d'une tâche dans le calendrier                                */
 /* ------------------------------------------------------------------ */
 
-function ContenuEvenement({ arg, moiId }: { arg: EventDisplayInfo; moiId: string }) {
+function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; moiId: string; categorie?: Categorie }) {
   const t = arg.event.extendedProps.tache as Tache | undefined;
   // Aperçu pendant une sélection de créneau : pas encore de tâche derrière.
   if (!t) {
@@ -381,10 +449,11 @@ function ContenuEvenement({ arg, moiId }: { arg: EventDisplayInfo; moiId: string
       <span className="evt-liste flex min-w-0 items-center gap-3">
         <span className="size-2.5 shrink-0 rotate-45 rounded-[3px]" style={{ background: close ? "#4a4a52" : ORIGINES[t.origine].hex }} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {(urgente || manquee) && (
-            <span className="flex items-center gap-1.5">
+          {(urgente || manquee || categorie) && (
+            <span className="flex min-w-0 items-center gap-1.5">
               {urgente && <span className="evt-badge-urgent">Urgent</span>}
               {manquee && <span className="evt-badge-manquee">Manquée</span>}
+              {categorie && <BadgeCategorie categorie={categorie} />}
             </span>
           )}
           <span className={clsx("truncate text-[0.95rem]", close && "text-cendre line-through")}>{t.titre}</span>
@@ -404,6 +473,7 @@ function ContenuEvenement({ arg, moiId }: { arg: EventDisplayInfo; moiId: string
     return (
       <span className={clsx("evt-mois flex min-w-0 items-center gap-1.5 px-1.5", close && "line-through opacity-70")}>
         {urgente && <span className="evt-point-urgent" aria-label="Urgent" />}
+        {categorie && <span className="evt-point-categorie" style={{ background: categorie.teinte }} title={categorie.nom} aria-label={categorie.nom} />}
         <span className="shrink-0 tabular-nums opacity-80">{arg.timeText}</span>
         <span className="truncate font-medium">{t.titre}</span>
       </span>
@@ -416,16 +486,32 @@ function ContenuEvenement({ arg, moiId }: { arg: EventDisplayInfo; moiId: string
       <span className="flex min-w-0 items-center gap-1.5">
         {urgente && <span className="evt-badge-urgent">Urgent</span>}
         {manquee && !urgente && <span className="evt-badge-manquee">Manquée</span>}
+        {categorie && <span className="evt-point-categorie" style={{ background: categorie.teinte }} title={categorie.nom} aria-label={categorie.nom} />}
         <span className="shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
       </span>
       <span className={clsx("min-w-0 font-medium leading-tight", arg.isShort ? "truncate" : "line-clamp-3", close && "line-through")}>{t.titre}</span>
-      {!arg.isShort && (t.client || t.vehicule) && <span className="truncate text-[0.7rem] opacity-75">{[t.client, t.vehicule].filter(Boolean).join(" · ")}</span>}
+      {!arg.isShort && (categorie || t.client || t.vehicule) && (
+        <span className="truncate text-[0.7rem]">
+          {categorie && <span className="font-semibold">{categorie.nom}</span>}
+          {categorie && (t.client || t.vehicule) && <span className="opacity-75"> · </span>}
+          <span className="opacity-75">{[t.client, t.vehicule].filter(Boolean).join(" · ")}</span>
+        </span>
+      )}
       {!arg.isShort && t.assignee && (
         <span className="mt-auto flex items-center gap-1 pt-1 text-[0.68rem] opacity-80">
           <Avatar personne={t.assignee} taille="xs" className="ring-1 ring-black/20" />
           <span className="truncate">{t.assignee.id === moiId ? "Moi" : nomAffiche(t.assignee)}</span>
         </span>
       )}
+    </span>
+  );
+}
+
+function BadgeCategorie({ categorie }: { categorie: Categorie }) {
+  return (
+    <span className="evt-categorie" title={categorie.nom}>
+      <i style={{ background: categorie.teinte }} aria-hidden="true" />
+      {categorie.nom}
     </span>
   );
 }

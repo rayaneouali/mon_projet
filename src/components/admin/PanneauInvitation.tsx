@@ -6,9 +6,9 @@ import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { Rotor } from "@/components/ui/Chargement";
 import { inviter } from "@/lib/admin/actions";
-import { teinteOnglet } from "@/lib/domaine/onglets";
+import { ongletsFinaux, ongletsPrincipaux, sousOnglets, teinteOnglet } from "@/lib/domaine/onglets";
 import type { Onglet, Role } from "@/lib/domaine/types";
-import { SelecteurRole } from "./SelecteurRole";
+import { AccesOnglet } from "./AccesOnglet";
 
 export function PanneauInvitation({ onglets, fermer }: { onglets: Onglet[]; fermer: () => void }) {
   return (
@@ -30,7 +30,9 @@ function Formulaire({
   const { notifier } = useNotifications();
   const [email, setEmail] = useState("");
   const [nom, setNom] = useState("");
-  const [roles, setRoles] = useState<Record<string, Role | null>>(onglets.length === 1 ? { [onglets[0].id]: "employe" } : {});
+  // Rôle choisi pour chaque onglet final (Rack, Poids lourd, Poids léger, TP).
+  const finaux = ongletsFinaux(onglets);
+  const [roles, setRoles] = useState<Record<string, Role | null>>(finaux.length === 1 ? { [finaux[0].id]: "employe" } : {});
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, demarrer] = useTransition();
 
@@ -97,21 +99,32 @@ function Formulaire({
             <span className="text-safran">Employé</span> : voit ses tâches. <span className="text-iris-vif">Responsable</span> : voit et gère tout l&apos;onglet.
           </p>
           <div className="divide-y divide-white/[0.06] rounded-[20px] border border-white/[0.07] bg-white/[0.02]">
-            {onglets.map((o) => (
-              <div key={o.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                <span className="flex items-center gap-2.5 text-[0.95rem]">
-                  <span className="size-2 rounded-full" style={{ background: teinteOnglet(o) }} />
-                  {o.nom}
-                </span>
-                <div className="sm:w-[19rem]">
-                  <SelecteurRole
-                    libelle={`Rôle dans ${o.nom}`}
-                    valeur={roles[o.id] ?? null}
-                    onChange={modifier((r: Role | null) => setRoles((p) => ({ ...p, [o.id]: r })))}
-                  />
+            {ongletsPrincipaux(onglets).map((o) => {
+              const enfants = sousOnglets(onglets, o.id);
+              return (
+                <div key={o.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between">
+                  <span className="flex items-center gap-2.5 text-[0.95rem] sm:min-h-9">
+                    <span className="size-2 rounded-full" style={{ background: teinteOnglet(onglets, o) }} />
+                    {o.nom}
+                  </span>
+                  <div className="sm:w-[19rem]">
+                    <AccesOnglet
+                      principal={o}
+                      enfants={enfants}
+                      onglets={onglets}
+                      valeurs={roles}
+                      libelle="Rôle"
+                      enCours={() => false}
+                      onChange={(id, r) => {
+                        // « Tout Transport » : même rôle sur chaque sous-onglet.
+                        const cibles = enfants.length > 0 && id === o.id ? enfants.map((e) => e.id) : [id];
+                        modifier(setRoles)((p) => ({ ...p, ...Object.fromEntries(cibles.map((c) => [c, r])) }));
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>

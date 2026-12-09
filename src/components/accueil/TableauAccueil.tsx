@@ -12,6 +12,7 @@ import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { tachesAccueil, type Accueil } from "@/lib/domaine/requetes";
 import { jourRelatif, versParis } from "@/lib/domaine/dates";
 import { ongletsCreables } from "@/lib/domaine/regles";
+import { ongletsFinaux } from "@/lib/domaine/onglets";
 import type { Tache } from "@/lib/domaine/types";
 
 function pluriel(n: number, un: string, plusieurs: string) {
@@ -42,7 +43,7 @@ export function TableauAccueil({ initial, prenom }: { initial: Accueil; prenom: 
   const ctx = useContexte();
   const { creer } = useEditeurTache();
   const [accueil, setAccueil] = useState(initial);
-  const montrerOnglet = ctx.moi.est_admin || ctx.onglets.length > 1;
+  const montrerOnglet = ctx.moi.est_admin || ongletsFinaux(ctx.onglets).length > 1;
 
   const recharger = useCallback(async () => {
     try {

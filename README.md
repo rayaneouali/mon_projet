@@ -1,13 +1,20 @@
 # Agenda équipe
 
-L'agenda partagé des sociétés de la famille. **Un onglet par société** (V1 : « Rayonnage » et « Transport ») ; un nouvel onglet s'ajoute avec **une seule ligne en base**.
+L'agenda partagé des sociétés de la famille. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
+
+- **Rack** ;
+- **Transport**, avec deux sous-onglets : **Poids lourd** et **Poids léger** ;
+- **TP**.
+
+Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 
 - **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
 - **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
+- **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger** ; chaque tâche indique sa catégorie.
 - **Tâches** : titre, début, fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT**, personne assignée. La couleur indique l'origine :
   - ◆ violet : créée par l'encadrement ;
   - ◆ ambre : créée par un employé.
-- **Équipe** (admin) : inviter par email, changer un rôle en un clic, retirer un accès, désactiver ou réactiver un compte.
+- **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
 
 Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
@@ -20,7 +27,7 @@ Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS)
 2. [Lancer en local](#2-lancer-en-local)
 3. [Lancer les tests](#3-lancer-les-tests)
 4. [Créer le premier admin](#4-créer-le-premier-admin)
-5. [Ajouter un onglet](#5-ajouter-un-onglet)
+5. [Ajouter un onglet ou un sous-onglet](#5-ajouter-un-onglet-ou-un-sous-onglet)
 6. [Mettre en ligne](#6-mettre-en-ligne)
 7. [Architecture et sécurité](#7-architecture-et-sécurité)
 
@@ -28,7 +35,9 @@ Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS)
 
 ## 1. Qui peut faire quoi
 
-Les rôles se donnent **onglet par onglet** : une personne peut être responsable du Transport et employée du Rayonnage.
+Les rôles se donnent **onglet par onglet** : une personne peut être responsable du Transport et employée du Rack.
+
+**Sous-onglets.** Une tâche appartient toujours à un onglet « final » (Rack, Poids lourd, Poids léger ou TP), jamais directement à Transport. Les rôles aussi se donnent sur un onglet final : on peut être employé de Poids lourd sans rien voir de Poids léger. Dans l'espace Équipe, le sélecteur « Transport » donne **le même rôle sur les deux sous-onglets en un clic** ; la flèche à côté permet de régler chaque sous-onglet séparément. Dans le tableau ci-dessous, « son onglet » veut donc dire : les sous-onglets où la personne a ce rôle.
 
 |                            | Admin                    | Responsable de l'onglet                 | Employé de l'onglet                                                                 |
 | -------------------------- | ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -105,10 +114,12 @@ Tous les comptes ont le mot de passe **`Agenda2026!`**.
 | Email                 | Rôle                        |
 | --------------------- | --------------------------- |
 | `patron@agenda.test`  | Admin                       |
-| `sophie@agenda.test`  | Responsable Transport       |
-| `lucas@agenda.test`   | Employé Transport           |
-| `nadia@agenda.test`   | Employée Transport          |
-| `thomas@agenda.test`  | Employé Rayonnage           |
+| `sophie@agenda.test`  | Responsable Transport (Poids lourd et Poids léger) |
+| `lucas@agenda.test`   | Employé Transport · Poids lourd |
+| `nadia@agenda.test`   | Employée Transport · Poids léger |
+| `thomas@agenda.test`  | Employé Rack                |
+
+TP n'a encore personne : ses tâches de démonstration sont visibles par l'admin seulement.
 
 Une quinzaine de tâches sont réparties autour d'aujourd'hui : urgentes, manquées, terminées, créées par un employé ou par l'encadrement.
 
@@ -135,7 +146,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 78 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 112 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -143,16 +154,18 @@ npm run db:test
 
 Ils vérifient notamment :
 
-- un employé Transport ne voit **rien** du Rayonnage (tâches, onglet, collègues) ;
+- un employé Transport ne voit **rien** des autres onglets (tâches, onglet, collègues) ;
+- un employé Poids lourd ne voit **rien** de Poids léger ;
 - un employé ne voit **pas** les tâches d'un autre employé ;
 - un responsable voit **tout son onglet**, mais **rien** de l'autre ;
+- aucune tâche et aucun accès ne peuvent être mis directement sur Transport, même par l'admin ;
 - **seul l'admin** accède aux fonctions admin : gérer les accès, voir toute l'équipe ;
 - un employé ne peut **ni changer son rôle, ni s'ajouter à un onglet**, ni se déclarer admin ;
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
-**Tests de l'application** : 46 tests Vitest.
+**Tests de l'application** : 64 tests Vitest.
 
 ```bash
 npm test
@@ -207,9 +220,9 @@ Personne ne peut devenir admin depuis l'application. Le premier admin se crée *
 
 ---
 
-## 5. Ajouter un onglet
+## 5. Ajouter un onglet ou un sous-onglet
 
-Exemple : ajouter une société « Location ».
+Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifique » dans Transport.
 
 1. Créer une nouvelle migration :
 
@@ -217,15 +230,25 @@ Exemple : ajouter une société « Location ».
    npx supabase migration new onglet_location
    ```
 
-2. Dans le fichier créé (`supabase/migrations/<date>_onglet_location.sql`), écrire **une seule ligne** :
+2. Dans le fichier créé (`supabase/migrations/<date>_onglet_location.sql`), écrire **une seule ligne**.
+
+   Un **onglet** (dans la barre de navigation) :
 
    ```sql
-   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 3);
+   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 4);
    ```
 
-   - `slug` : l'adresse de l'onglet (`/onglet/location`), en minuscules, chiffres et tirets uniquement ;
+   Un **sous-onglet** de Transport :
+
+   ```sql
+   insert into public.onglets (slug, nom, ordre, parent_id)
+   values ('frigo', 'Frigorifique', 3, (select id from public.onglets where slug = 'transport'));
+   ```
+
+   - `slug` : l'adresse (`/onglet/location`), en minuscules, chiffres et tirets uniquement ;
    - `nom` : le nom affiché ;
-   - `ordre` : la position dans la barre d'onglets.
+   - `ordre` : la position (dans la barre d'onglets, ou parmi les sous-onglets) ;
+   - `parent_id` : l'onglet qui contient le sous-onglet. Un seul niveau : pas de sous-onglet dans un sous-onglet.
 
 3. Appliquer la migration en local, sans effacer les données :
 
@@ -239,9 +262,11 @@ Exemple : ajouter une société « Location ».
    npx supabase db push
    ```
 
-4. Dans **Équipe**, donner un rôle aux personnes concernées dans le nouvel onglet.
+4. Dans **Équipe**, donner un rôle aux personnes concernées. Un nouveau sous-onglet n'est visible que de l'admin tant que personne n'y a de rôle.
 
-Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Les règles d'accès s'appliquent automatiquement.
+Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Un sous-onglet apparaît dans le filtre de son onglet et dans le détail de sa colonne Équipe. Les règles d'accès s'appliquent automatiquement.
+
+**Découper un onglet qui contient déjà des tâches** (par exemple donner des sous-onglets à Rack) : son **premier** sous-onglet reprend automatiquement toutes ses tâches et tous ses accès, avec les mêmes rôles. On ajoute ensuite les autres sous-onglets, puis on règle les rôles dans Équipe.
 
 ---
 
@@ -345,8 +370,9 @@ supabase/
     …_schema.sql                 tables : onglets, profils, acces_onglets, taches
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
-    …_onglets_initiaux.sql       les onglets Rayonnage et Transport
-  tests/                      les 78 tests pgTAP des règles d'accès
+    …_onglets_initiaux.sql       les premiers onglets
+    …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
+  tests/                      les 112 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
@@ -370,7 +396,8 @@ src/
 2. **Les déclencheurs verrouillent ce que la RLS ne peut pas exprimer seule** :
    - « créée par » et l'origine sont imposés par la base ;
    - un employé ne peut changer que le statut d'une tâche créée par un autre ;
-   - la personne assignée doit être membre de l'onglet.
+   - la personne assignée doit être membre de l'onglet ;
+   - tâches et accès vont toujours dans un onglet final, jamais directement dans Transport.
 3. **Droits colonne par colonne** : sur son profil, chacun ne peut modifier que son nom. `est_admin` et `actif` ne sont modifiables par aucun appel venant du navigateur.
 4. **La clé secrète ne quitte jamais le serveur.**
    - Elle n'est utilisée que dans `src/lib/supabase/admin.ts`. Ce fichier commence par `import "server-only"` : la compilation échoue s'il est importé par un composant du navigateur.

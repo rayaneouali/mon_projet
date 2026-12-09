@@ -1,4 +1,5 @@
 import type { Contexte, Role, Tache } from "./types";
+import { estOngletFinal, ongletsFinaux, sousOnglets } from "./onglets";
 
 /**
  * Miroir, côté interface, des règles appliquées par la base (RLS + déclencheurs).
@@ -16,8 +17,9 @@ export function estEncadrement(ctx: Contexte, ongletId: string) {
   return r === "admin" || r === "responsable";
 }
 
+/** Les tâches se rangent toujours dans un onglet final (jamais directement dans Transport). */
 export function peutCreerDans(ctx: Contexte, ongletId: string) {
-  return roleDans(ctx, ongletId) !== null;
+  return estOngletFinal(ctx.onglets, ongletId) && roleDans(ctx, ongletId) !== null;
 }
 
 /** Peut modifier tous les champs (titre, dates, assignation…). */
@@ -46,7 +48,25 @@ export function assignablesDans(ctx: Contexte, ongletId: string) {
   return ctx.personnes.filter((p) => membres.has(p.id) || (ctx.moi.est_admin && p.id === ctx.moi.id));
 }
 
-/** Onglets dans lesquels je peux créer une tâche. */
+/** Onglets (finaux) dans lesquels je peux créer une tâche, dans l'ordre d'affichage. */
 export function ongletsCreables(ctx: Contexte) {
-  return ctx.onglets.filter((o) => peutCreerDans(ctx, o.id));
+  return ongletsFinaux(ctx.onglets).filter((o) => peutCreerDans(ctx, o.id));
+}
+
+/**
+ * Onglet proposé par défaut pour une nouvelle tâche, selon la page affichée.
+ * Sur « Transport » : le sous-onglet filtré (?sous=…), sinon le premier où je peux créer.
+ */
+export function ongletParDefaut(ctx: Contexte, slug: string | null, sous: string | null): string | null {
+  const onglet = ctx.onglets.find((o) => o.slug === slug);
+  if (!onglet) return null;
+  const enfants = sousOnglets(ctx.onglets, onglet.id);
+  if (enfants.length === 0) return onglet.id;
+  const possibles = enfants.filter((e) => peutCreerDans(ctx, e.id));
+  return (possibles.find((e) => e.slug === sous) ?? possibles[0])?.id ?? null;
+}
+
+/** Onglets (finaux) vers lesquels l'encadrement peut déplacer une tâche. */
+export function ongletsEncadres(ctx: Contexte) {
+  return ongletsFinaux(ctx.onglets).filter((o) => estEncadrement(ctx, o.id));
 }
