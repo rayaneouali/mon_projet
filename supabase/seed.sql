@@ -39,7 +39,7 @@ select
   jsonb_build_object('nom', u.nom), now(), now(),
   '', '', '', ''
 from (values
-  ('a0000000-0000-4000-8000-000000000001'::uuid, 'patron@agenda.test', 'Patrick Moreau'),
+  ('a0000000-0000-4000-8000-000000000001'::uuid, 'patron@agenda.test', 'Rayane Moreau'),
   ('a0000000-0000-4000-8000-000000000002'::uuid, 'sophie@agenda.test', 'Sophie Martin'),
   ('a0000000-0000-4000-8000-000000000003'::uuid, 'lucas@agenda.test',  'Lucas Bernard'),
   ('a0000000-0000-4000-8000-000000000004'::uuid, 'nadia@agenda.test',  'Nadia Haddad'),
