@@ -11,10 +11,7 @@ import { ENCRE, ETINCELLE, PARAPHE, TRAITS, VUE } from "./trace-signature";
  *    l'étincelle ambre du logo en point final ;
  *  - une lumière suit le pointeur et fait briller l'encre sous lui ;
  *  - au survol, un reflet parcourt toute la signature ;
- *  - en mode « bloc », un clic (ou une touche) la fait réécrire.
- *
- * Mode « fond » : décor fixe derrière le contenu, jamais cliquable ; il écoute
- * le pointeur sur toute la fenêtre et glisse légèrement (parallaxe).
+ *  - un clic (ou une touche) la fait réécrire.
  *
  * Tout se passe hors de React (attributs SVG modifiés dans une boucle
  * d'animation qui s'arrête dès que plus rien ne bouge). « Réduire les
@@ -22,7 +19,6 @@ import { ENCRE, ETINCELLE, PARAPHE, TRAITS, VUE } from "./trace-signature";
  */
 
 type Proprietes = {
-  mode?: "fond" | "bloc";
   className?: string;
   /** Opacité de l'encre au repos. */
   encre?: number;
@@ -30,7 +26,7 @@ type Proprietes = {
   lumiere?: number;
   /** Attente avant d'écrire, en millisecondes. */
   delai?: number;
-  /** Affiche « Designed by » au-dessus (mode bloc). */
+  /** Affiche « Designed by » au-dessus. */
   legende?: boolean;
 };
 
@@ -38,7 +34,6 @@ const VITESSE = 1000; // unités de tracé par seconde
 const LEVER_DE_PLUME = 150; // ms entre deux traits
 const EFFACEMENT = 320; // ms avant de réécrire
 const RAYON_LUMIERE = 85; // en unités de tracé
-const PORTEE_POINTEUR = 200; // px : distance à laquelle la lumière s'allume (mode fond)
 const REFLET_LONGUEUR = 70;
 const REFLET_VITESSE = 2400;
 const REFLET_REPOS = 2600; // ms entre deux reflets
@@ -46,10 +41,10 @@ const REFLET_REPOS = 2600; // ms entre deux reflets
 const limiter = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const douceur = (t: number) => 0.5 - Math.cos(Math.PI * t) / 2;
 
-export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumiere = 1, delai = 0, legende = false }: Proprietes) {
+export function SignatureVivante({ className, encre = 0.5, lumiere = 1, delai = 0, legende = false }: Proprietes) {
   const id = "signature" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const refSvg = useRef<SVGSVGElement>(null);
-  const refCadre = useRef<HTMLDivElement & HTMLButtonElement>(null);
+  const refCadre = useRef<HTMLButtonElement>(null);
   const refCommandes = useRef<{ rejouer: () => void; reflet: () => void } | null>(null);
 
   useEffect(() => {
@@ -65,7 +60,6 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
     const reflets = Array.from(svg.querySelectorAll<SVGPathElement>("[data-reflet]"));
     const masque = groupeEncre.getAttribute("mask") ?? "";
     const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fond = mode === "fond";
 
     // ----- Chronologie de l'écriture (calculée quand la signature devient visible) -----
     let longueurs: number[] = [];
@@ -98,7 +92,6 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
     const pointeur = { x: 0, y: 0, actif: false, dedans: false };
     const lumiereCible = { x: 0, y: 0, i: 0 };
     const lumiereActuelle = { x: VUE.x + VUE.largeur / 2, y: 0, i: 0 };
-    const parallaxe = { x: 0, y: 0, cx: 0, cy: 0 };
     let animation = 0;
 
     const masquerEncre = () => traits.forEach((t, i) => (t.style.strokeDashoffset = String(longueurs[i])));
@@ -187,7 +180,7 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
           pointeur.dedans = dedans;
           lumiereCible.x = x;
           lumiereCible.y = y;
-          lumiereCible.i = fond ? limiter(1 - distance / PORTEE_POINTEUR, 0, 1) : dedans ? 1 : 0;
+          lumiereCible.i = dedans ? 1 : 0;
         } else lumiereCible.i = 0;
       }
       const vivacite = etat === "ecriture" ? 0.4 : 0.16;
@@ -218,14 +211,6 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
           debutReflet = -1;
           reflets.forEach((t) => (t.style.strokeOpacity = "0"));
         } else encore = true;
-      }
-
-      // Parallaxe (fond) : la signature glisse à peine, à l'opposé du pointeur.
-      if (fond) {
-        parallaxe.x += (parallaxe.cx - parallaxe.x) * 0.06;
-        parallaxe.y += (parallaxe.cy - parallaxe.y) * 0.06;
-        cadre.style.transform = `translate3d(${parallaxe.x.toFixed(2)}px, ${parallaxe.y.toFixed(2)}px, 0)`;
-        if (Math.hypot(parallaxe.cx - parallaxe.x, parallaxe.cy - parallaxe.y) > 0.05) encore = true;
       }
 
       if (encore) demander();
@@ -275,23 +260,15 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
       pointeur.x = e.clientX;
       pointeur.y = e.clientY;
       pointeur.actif = true;
-      if (fond && !reduit) {
-        parallaxe.cx = -(e.clientX / window.innerWidth - 0.5) * 18;
-        parallaxe.cy = -(e.clientY / window.innerHeight - 0.5) * 12;
-      }
       demander();
     };
     const surSortie = () => {
       pointeur.actif = false;
       pointeur.dedans = false;
-      parallaxe.cx = 0;
-      parallaxe.cy = 0;
       demander();
     };
-    const cible: Window | HTMLElement = fond ? window : cadre;
-    cible.addEventListener("pointermove", surMouvement as EventListener, { passive: true });
-    if (fond) document.documentElement.addEventListener("pointerleave", surSortie);
-    else cadre.addEventListener("pointerleave", surSortie);
+    cadre.addEventListener("pointermove", surMouvement, { passive: true });
+    cadre.addEventListener("pointerleave", surSortie);
 
     // ----- Départ : dès que la signature est à l'écran (jamais si elle est masquée) -----
     let minuterie = 0;
@@ -301,7 +278,7 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
         observateur.disconnect();
         minuterie = window.setTimeout(commencer, delai);
       },
-      { threshold: fond ? 0.05 : 0.5 },
+      { threshold: 0.5 },
     );
     observateur.observe(svg);
 
@@ -309,12 +286,11 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
       cancelAnimationFrame(animation);
       window.clearTimeout(minuterie);
       observateur.disconnect();
-      cible.removeEventListener("pointermove", surMouvement as EventListener);
-      document.documentElement.removeEventListener("pointerleave", surSortie);
+      cadre.removeEventListener("pointermove", surMouvement);
       cadre.removeEventListener("pointerleave", surSortie);
       refCommandes.current = null;
     };
-  }, [mode, delai]);
+  }, [delai]);
 
   const trace = (
     <svg
@@ -381,14 +357,6 @@ export function SignatureVivante({ mode = "bloc", className, encre = 0.5, lumier
       <path className="signature-etincelle" d={ETINCELLE.d} fill="#ffb829" />
     </svg>
   );
-
-  if (mode === "fond") {
-    return (
-      <div ref={refCadre} aria-hidden="true" className={clsx("pointer-events-none select-none will-change-transform", className)}>
-        {trace}
-      </div>
-    );
-  }
 
   return (
     <button
