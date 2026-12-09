@@ -8,6 +8,7 @@
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-signature: "Mrs Saint Delafield", "Snell Roundhand", cursive;   /* la signature de l'auteur */
 
   /* Surfaces */
   --color-vide: #000000;

@@ -1,5 +1,6 @@
 import { ChampParticules } from "@/components/decor/ChampParticules";
 import { Logo } from "@/components/marque/Logo";
+import { Mention } from "@/components/marque/Signature";
 
 /** Mise en page plein écran des pages hors application (connexion, mot de passe…). */
 export default function LayoutPleinEcran({ children }: { children: React.ReactNode }) {
@@ -20,8 +21,19 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
       </header>
 
       <main className="mx-auto flex min-h-[calc(100dvh-5rem)] max-w-[1280px] items-end px-6 pb-10 pt-[20vh] md:items-center md:px-10 md:pt-10">
-        <div className="w-full max-w-[600px]">{children}</div>
+        <div className="w-full max-w-[600px]">
+          {children}
+          {/* Téléphone : sous le formulaire. */}
+          <div className="mt-12 flex justify-center md:hidden">
+            <Mention />
+          </div>
+        </div>
       </main>
+
+      {/* Grand écran : dans le coin, sous les particules. */}
+      <div className="absolute bottom-8 right-10 hidden md:block">
+        <Mention />
+      </div>
     </div>
   );
 }
