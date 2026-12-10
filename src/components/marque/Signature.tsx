@@ -2,7 +2,8 @@ import { clsx } from "clsx";
 
 /**
  * La signature de l'auteur de l'application.
- *  - <MentionFond /> : « Designed by Rayane » léger, dans le fond des pages (grand écran) ;
+ *  - <FiligraneFond /> : « Designed by Rayane » en grand, en fond d'écran derrière l'interface ;
+ *  - <MentionFond /> : « Designed by Rayane » léger, dans le coin en bas des pages (grand écran) ;
  *  - <Mention />     : la même mention, en petit, dans le menu du compte ;
  *  - la signature manuscrite animée est <SignatureVivante /> (connexion, pied de page sur téléphone).
  */
@@ -30,6 +31,22 @@ export function MentionFond({ className }: { className?: string }) {
         Designed by
         <span className="font-signature text-[2.5rem] normal-case leading-none tracking-normal text-white/[0.22]">{AUTEUR}</span>
       </p>
+    </div>
+  );
+}
+
+/**
+ * « Designed by Rayane » en grand, comme un fond d'écran : fixé derrière toute
+ * l'interface, discret mais visible. Il transparaît entre les cartes et à
+ * travers les panneaux translucides, sans jamais gêner la lecture ni les clics.
+ */
+export function FiligraneFond({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={clsx("pointer-events-none fixed inset-0 select-none overflow-hidden", className)}>
+      <div className="absolute left-1/2 top-[60%] flex w-max -translate-x-1/2 -translate-y-1/2 -rotate-[7deg] flex-col items-center">
+        <span className="pl-[0.7em] text-[clamp(0.7rem,1vw,1rem)] font-medium uppercase tracking-[0.7em] text-white/[0.09]">Designed by</span>
+        <span className="font-signature text-[clamp(8rem,20vw,20rem)] leading-[0.95] text-white/[0.07]">{AUTEUR}</span>
+      </div>
     </div>
   );
 }
