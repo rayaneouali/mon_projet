@@ -1,6 +1,6 @@
 import { ChampParticules } from "@/components/decor/ChampParticules";
 import { Logo } from "@/components/marque/Logo";
-import { Credit } from "@/components/marque/RaynStudio";
+import { LogoVivant } from "@/components/marque/LogoVivant";
 
 /** Mise en page plein écran des pages hors application (connexion, mot de passe…). */
 export default function LayoutPleinEcran({ children }: { children: React.ReactNode }) {
@@ -25,14 +25,14 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
           {children}
           {/* Téléphone : sous le formulaire. */}
           <div className="mt-12 flex justify-center md:hidden">
-            <Credit className="rayn-entree text-[0.9rem] text-cendre" />
+            <LogoVivant delai={300} className="text-[0.95rem] text-cendre" />
           </div>
         </div>
       </main>
 
-      {/* Grand écran : le crédit dans le coin, sous la planète de particules. */}
+      {/* Grand écran : le logo vivant dans le coin, sous la planète de particules. */}
       <div className="absolute bottom-8 right-10 hidden md:block">
-        <Credit className="rayn-entree text-[1.05rem] text-brume" />
+        <LogoVivant delai={1200} className="text-[1.05rem] text-brume" />
       </div>
     </div>
   );

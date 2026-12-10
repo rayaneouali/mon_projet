@@ -5,11 +5,24 @@ import { clsx } from "clsx";
  * RAYN STUDIO, le studio qui signe l'application : son monogramme, son logo
  * et le crédit « designed by RAYN STUDIO » posé dans l'interface.
  *  - <FiligraneRayn /> : en grand, en fond d'écran derrière l'interface ;
- *  - <CreditCoin />    : en petit, dans le coin en bas à droite (grand écran) ;
- *  - <Credit />        : la ligne « designed by RAYN STUDIO » (connexion, pied de page, menu du compte).
+ *  - <Credit />        : la ligne « designed by RAYN STUDIO », immobile (menu du compte) ;
+ *  - la version vivante, qui se dessine et réagit au pointeur, est <LogoVivant /> (bas des pages).
  * Les tailles sont en em : chaque crédit suit la taille de texte qu'on lui donne.
  */
 export const STUDIO = "RAYN STUDIO";
+
+/** Le tracé du monogramme (repère 48 × 48), partagé par le logo immobile et le logo vivant. */
+export const TRACE_RAYN = {
+  /** Le R : fût et panse, contre-forme en pixel carré (règle de remplissage evenodd). */
+  r: "M9 7H20a10.5 10.5 0 0 1 0 21H16V41H9Z M16 14V21H23V14Z",
+  /** La jambe, en rayon de lumière. */
+  rayon: "M19 28H26.5L35 41H27.5Z",
+  /** Le pixel ambre, en point final. */
+  pixel: { x: 37, y: 37, cote: 4 },
+} as const;
+
+/** Le dégradé du rayon : du violet au vert de l'application. */
+export const DEGRADE_RAYON = ["#a084ff", "#3ddcab"] as const;
 
 /**
  * Le monogramme : un R géométrique (contre-forme en pixel carré), sa jambe en
@@ -23,13 +36,13 @@ export function SymboleRayn({ className }: { className?: string }) {
     <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className={clsx("rayn-symbole shrink-0", className)}>
       <defs>
         <linearGradient id={`${id}-rayon`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#a084ff" />
-          <stop offset="1" stopColor="#3ddcab" />
+          <stop offset="0" stopColor={DEGRADE_RAYON[0]} />
+          <stop offset="1" stopColor={DEGRADE_RAYON[1]} />
         </linearGradient>
       </defs>
-      <path fill="currentColor" fillRule="evenodd" d="M9 7H20a10.5 10.5 0 0 1 0 21H16V41H9Z M16 14V21H23V14Z" />
-      <path className="rayn-rayon" fill={`url(#${id}-rayon)`} d="M19 28H26.5L35 41H27.5Z" />
-      <rect className="rayn-pixel" x="37" y="37" width="4" height="4" fill="#ffb829" />
+      <path fill="currentColor" fillRule="evenodd" d={TRACE_RAYN.r} />
+      <path className="rayn-rayon" fill={`url(#${id}-rayon)`} d={TRACE_RAYN.rayon} />
+      <rect className="rayn-pixel" x={TRACE_RAYN.pixel.x} y={TRACE_RAYN.pixel.y} width={TRACE_RAYN.pixel.cote} height={TRACE_RAYN.pixel.cote} fill="#ffb829" />
     </svg>
   );
 }
@@ -61,15 +74,6 @@ export function Credit({ className }: { className?: string }) {
       <span className="font-normal opacity-60">designed by</span>
       <LogoRayn />
     </p>
-  );
-}
-
-/** Le crédit en petit, dans le coin : derrière le contenu, discret, jamais cliquable. */
-export function CreditCoin({ className }: { className?: string }) {
-  return (
-    <div aria-hidden="true" className={clsx("pointer-events-none select-none", className)}>
-      <Credit className="text-[0.82rem] text-white opacity-[0.36]" />
-    </div>
   );
 }
 

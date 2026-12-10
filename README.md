@@ -380,7 +380,7 @@ src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
   app/                        les pages : accueil, onglet/[slug], admin, profil, connexion…
   components/                 l'interface : calendrier, tâches, accueil, admin, décor
-  components/marque/          logo de l'appli et crédit « designed by RAYN STUDIO » (RaynStudio)
+  components/marque/          logo de l'appli, crédit « designed by RAYN STUDIO » (RaynStudio) et logo vivant (LogoVivant)
   lib/supabase/
     navigateur.ts, serveur.ts    clients avec la session de la personne (soumis à la RLS)
     admin.ts                     client à clé secrète — serveur uniquement

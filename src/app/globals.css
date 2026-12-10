@@ -296,16 +296,59 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .rayn-credit:hover > span:first-child { opacity: 0.9; }
 .rayn-credit:hover .rayn-rayon { transform: scale(1.14); }
 .rayn-credit:hover .rayn-pixel { transform: rotate(45deg) scale(1.5); }
-/* À l'apparition : le crédit monte, le rayon se trace, le pixel éclot.
-   (« backwards » : une fois l'animation finie, le survol reprend la main.) */
-.rayn-entree { animation: apparition 0.9s var(--ease-doux) 0.4s both; }
-.rayn-entree .rayn-rayon { animation: rayn-rayon 0.8s var(--ease-doux) 0.75s backwards; }
-.rayn-entree .rayn-pixel { animation: rayn-pixel 0.7s var(--ease-ressort) 1.2s backwards; }
-@keyframes rayn-rayon {
-  from { transform: scale(0); opacity: 0; }
-  to { transform: none; opacity: 1; }
+
+/* ---------- RAYN STUDIO : le logo vivant (bas des pages) ---------- */
+.rayn-vivant [data-by] { opacity: 0.6; transition: opacity 0.5s ease; }
+.rayn-vivant [data-lettre] {
+  display: inline-block;
+  transition:
+    opacity 0.5s var(--ease-doux),
+    transform 0.7s var(--ease-ressort),
+    filter 0.5s var(--ease-doux);
+  transition-delay: calc(var(--i) * 45ms + 420ms);
 }
-@keyframes rayn-pixel {
-  from { transform: scale(0) rotate(-90deg); opacity: 0; }
-  to { transform: none; opacity: 1; }
+.rayn-plume { transition: opacity 0.25s ease; }
+/* Le halo suit le pointeur (coordonnées posées par le script, décalées du débord du halo :
+   7rem et 4rem). L'ellipse tient dans ce débord : jamais de bord coupé net. */
+.rayn-halo {
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 6.5rem 3.4rem at calc(var(--x, 50%) + 7rem) calc(var(--y, 50%) + 4rem),
+    rgb(128 82 255 / 0.3),
+    rgb(61 220 171 / 0.08) 50%,
+    transparent 100%
+  );
+  transition: opacity 0.5s ease;
+}
+/* Au survol (version cliquable) : halo, « designed by » éclairé, rayon allongé, pixel en losange. */
+.rayn-vivant-bloc:hover .rayn-halo { opacity: 1; }
+.rayn-vivant-bloc:hover [data-by] { opacity: 0.9; }
+.rayn-vivant-bloc:hover .rayn-rayon { transform: scale(1.14); }
+.rayn-vivant-bloc:hover .rayn-pixel { transform: rotate(45deg) scale(1.5); }
+/* Avant le tracé et pendant l'effacement : texte caché. */
+.rayn-vivant[data-etat="attente"] [data-by],
+.rayn-vivant[data-etat="efface"] [data-by] { opacity: 0; }
+.rayn-vivant[data-etat="attente"] [data-lettre],
+.rayn-vivant[data-etat="efface"] [data-lettre] {
+  opacity: 0;
+  transform: translateY(0.35em);
+  filter: blur(4px);
+  transition-duration: 0.2s;
+  transition-delay: 0s;
+}
+/* Le pixel éclot à la fin du tracé. */
+.rayn-vivant svg[data-pixel="eclos"] .rayn-pixel { animation: rayn-pixel-eclot 0.75s var(--ease-ressort) backwards; }
+@keyframes rayn-pixel-eclot {
+  0% { transform: scale(0) rotate(-180deg); }
+  60% { transform: scale(1.8) rotate(20deg); }
+  100% { transform: none; }
+}
+/* La vague de lumière qui parcourt les lettres. */
+.rayn-eclat [data-lettre] { animation: rayn-lettre-eclat 0.75s ease-out both; animation-delay: calc(var(--i) * 40ms); }
+.rayn-eclat .rayn-pixel { animation: rayn-pixel-eclat 0.7s var(--ease-ressort) 0.45s; }
+@keyframes rayn-lettre-eclat {
+  35% { color: #fff; text-shadow: 0 0 10px rgb(160 132 255 / 0.95), 0 0 24px rgb(128 82 255 / 0.55); }
+}
+@keyframes rayn-pixel-eclat {
+  50% { transform: rotate(90deg) scale(1.7); }
 }
