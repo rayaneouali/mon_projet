@@ -286,11 +286,11 @@
       // Ils pointent vers /auth/confirmer de l'application avec un token_hash.
       "template": {
         "invite": {
-          "subject": "Vous êtes invité·e sur l'agenda de l'équipe",
+          "subject": "Vous êtes invité·e sur TEAMLINK",
           "content_path": "./supabase/templates/invitation.html"
         },
         "recovery": {
-          "subject": "Réinitialisation de votre mot de passe",
+          "subject": "TEAMLINK : réinitialisation de votre mot de passe",
           "content_path": "./supabase/templates/mot-de-passe.html"
         }
       },

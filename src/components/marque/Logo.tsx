@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { clsx } from "clsx";
+import { STUDIO } from "./RaynStudio";
 
-const NOM_APPLI = process.env.NEXT_PUBLIC_NOM_APPLI || "Agenda";
+/** Le nom de l'application, et son nom complet avec celui du studio qui l'a conçue. */
+export const NOM_APPLI = "TEAMLINK";
+export const NOM_COMPLET = `${NOM_APPLI} by ${STUDIO}`;
 
 /** Le symbole : un « A » triangulaire, dégradé violet → vert, étincelle ambre. */
 export function Symbole({ className }: { className?: string }) {
@@ -24,7 +27,11 @@ export function Logo({ className, lien = true }: { className?: string; lien?: bo
   const contenu = (
     <span className={clsx("group inline-flex items-center gap-2.5", className)}>
       <Symbole className="size-7 transition-transform duration-500 ease-[var(--ease-ressort)] group-hover:rotate-[-8deg] group-hover:scale-110" />
-      <span className="text-[1.05rem] font-normal tracking-[-0.02em] text-white">{NOM_APPLI}</span>
+      {/* « TEAM » affirmé, « LINK » léger : la même grammaire que RAYN STUDIO. */}
+      <span className="text-[1rem] tracking-[0.12em] text-white">
+        <span className="font-[750]">TEAM</span>
+        <span className="font-light text-white/70">LINK</span>
+      </span>
     </span>
   );
   return lien ? (

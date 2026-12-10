@@ -1,6 +1,6 @@
-# Agenda équipe
+# TEAMLINK by RAYN STUDIO
 
-L'agenda partagé des sociétés de la famille. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
+**TEAMLINK** est l'agenda connecté des sociétés de la famille, conçu par RAYN STUDIO. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
 
 - **Rack** ;
 - **Transport**, avec deux sous-onglets : **Poids lourd** et **Poids léger** ;
@@ -299,12 +299,12 @@ Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il fau
 
 1. **Désactiver les inscriptions libres** (*Sign In / Providers* → *Allow new users to sign up* : **off**). Seules les personnes invitées peuvent entrer. Même si quelqu'un réussissait à créer un compte, la RLS ne lui donnerait accès à rien.
 2. **URL Configuration** :
-   - *Site URL* = l'adresse de l'application, par exemple `https://agenda.mon-entreprise.fr` ;
+   - *Site URL* = l'adresse de l'application, par exemple `https://teamlink.mon-entreprise.fr` ;
    - *Redirect URLs* = la même adresse suivie de `/**`.
 3. **Durée des liens** : dans *Email*, régler *Email OTP Expiration* sur `86400` (24 h), pour que les invitations restent valables une journée.
 4. **Modèles d'email** (*Emails* → *Templates*) : recopier les modèles en français de ce dépôt.
-   - *Invite user* : sujet « Vous êtes invité·e sur l'agenda de l'équipe », contenu de `supabase/templates/invitation.html` ;
-   - *Reset password* : sujet « Réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
+   - *Invite user* : sujet « Vous êtes invité·e sur TEAMLINK », contenu de `supabase/templates/invitation.html` ;
+   - *Reset password* : sujet « TEAMLINK : réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
 5. **Envoi des emails (SMTP)** : *indispensable avant d'inviter l'équipe*.
 
    Le service d'envoi fourni par défaut par Supabase sert aux essais :
@@ -319,7 +319,7 @@ Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il fau
    | **Resend** | `smtp.resend.com`       | 465  | `resend`                 | une clé API Resend |
    | **Brevo**  | `smtp-relay.brevo.com`  | 587  | l'identifiant SMTP Brevo | une clé SMTP Brevo |
 
-   Les deux ont une offre gratuite suffisante pour une équipe : à vérifier sur leur site. Il faut y **valider votre nom de domaine**, puis mettre comme expéditeur une adresse de ce domaine, par exemple `agenda@mon-entreprise.fr`.
+   Les deux ont une offre gratuite suffisante pour une équipe : à vérifier sur leur site. Il faut y **valider votre nom de domaine**, puis mettre comme expéditeur une adresse de ce domaine, par exemple `teamlink@mon-entreprise.fr`.
 
 ### c) Héberger l'application Next.js
 
@@ -334,8 +334,7 @@ Variables d'environnement à déclarer chez l'hébergeur :
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://VOTRE_PROJECT_REF.supabase.co`                     |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | la clé « publishable » (`sb_publishable_…`)                 |
 | `SUPABASE_SECRET_KEY`                  | la clé « secret » (`sb_secret_…`) — **variable serveur, jamais préfixée `NEXT_PUBLIC_`** |
-| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://agenda.mon-entreprise.fr` |
-| `NEXT_PUBLIC_NOM_APPLI`                | facultatif, par exemple `Agenda`                            |
+| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://teamlink.mon-entreprise.fr` |
 
 Ensuite :
 
@@ -356,7 +355,7 @@ Ensuite :
 - **iPhone** : ouvrir l'adresse dans Safari, puis *Partager* → *Sur l'écran d'accueil*.
 - **Android** : ouvrir l'adresse dans Chrome, puis menu ⋮ → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
 
-L'agenda s'ouvre alors en plein écran, comme une application.
+TEAMLINK s'ouvre alors en plein écran, comme une application.
 
 ---
 

@@ -2,13 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/opsz.css";
 import "./globals.css";
 import { STUDIO } from "@/components/marque/RaynStudio";
+import { NOM_APPLI, NOM_COMPLET } from "@/components/marque/Logo";
 import { CreditConsole } from "@/components/marque/CreditConsole";
 
-const NOM_APPLI = process.env.NEXT_PUBLIC_NOM_APPLI || "Agenda";
-
 export const metadata: Metadata = {
-  title: { default: NOM_APPLI, template: `%s · ${NOM_APPLI}` },
-  description: "Le planning partagé de l'équipe : tâches, tournées, chantiers.",
+  title: { default: NOM_COMPLET, template: `%s · ${NOM_APPLI}` },
+  description: `${NOM_COMPLET} : le planning connecté de l'équipe — tâches, tournées, chantiers.`,
   applicationName: NOM_APPLI,
   authors: [{ name: STUDIO }],
   creator: STUDIO,

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { STUDIO } from "./RaynStudio";
+import { NOM_APPLI } from "./Logo";
 
 let dejaSigne = false;
 
@@ -11,8 +12,8 @@ export function CreditConsole() {
     if (dejaSigne) return;
     dejaSigne = true;
     console.log(
-      `%cAgenda%c\ndesigned by ${STUDIO}`,
-      "font: 300 28px/1.2 'Inter Variable', sans-serif; letter-spacing: -0.03em; color: #fff; background: linear-gradient(90deg,#a084ff,#15846e); -webkit-background-clip: text; color: transparent;",
+      `%c${NOM_APPLI}%c\ndesigned by ${STUDIO}`,
+      "font: 750 26px/1.2 'Inter Variable', sans-serif; letter-spacing: 0.12em; color: #fff; background: linear-gradient(90deg,#a084ff,#15846e); -webkit-background-clip: text; color: transparent;",
       "font: 600 10px/2 'Inter Variable', sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #9a9a9a;",
     );
   }, []);
