@@ -5,8 +5,7 @@ import { FournisseurEditeurTache } from "@/components/taches/EditeurTache";
 import { BoutonNouvelleTache } from "@/components/taches/BoutonNouvelleTache";
 import { EnTete } from "@/components/coquille/EnTete";
 import { BarreMobile } from "@/components/coquille/BarreMobile";
-import { FiligraneFond, MentionFond } from "@/components/marque/Signature";
-import { SignatureVivante } from "@/components/marque/SignatureVivante";
+import { Credit, CreditCoin, FiligraneRayn } from "@/components/marque/RaynStudio";
 
 export default async function LayoutApplication({ children }: { children: React.ReactNode }) {
   const contexte = await chargerContexte();
@@ -16,16 +15,16 @@ export default async function LayoutApplication({ children }: { children: React.
       <FournisseurNotifications>
         <FournisseurEditeurTache>
           <div className="relative isolate min-h-dvh">
-            {/* « Designed by Rayane » en fond d'écran, derrière toute l'interface (tous les écrans). */}
-            <FiligraneFond className="-z-10" />
-            {/* Grand écran : la même mention, en petit, dans le coin en bas. */}
-            <MentionFond className="fixed bottom-6 right-10 -z-10 hidden lg:block" />
+            {/* « designed by RAYN STUDIO » en fond d'écran, derrière toute l'interface (tous les écrans). */}
+            <FiligraneRayn className="-z-10" />
+            {/* Grand écran : le même crédit, en petit, dans le coin en bas. */}
+            <CreditCoin className="fixed bottom-6 right-10 -z-10 hidden lg:block" />
             <EnTete actionPrincipale={<BoutonNouvelleTache />} />
             <main className="mx-auto w-full max-w-[1280px] px-4 pb-36 pt-4 md:px-10 md:pb-16 md:pt-8">
               {children}
-              {/* Téléphone et tablette : la signature animée en pied de page (sur grand écran, la mention du fond suffit). */}
+              {/* Téléphone et tablette : le crédit en pied de page (sur grand écran, celui du coin suffit). */}
               <footer className="mt-20 flex justify-center md:mt-28 lg:hidden">
-                <SignatureVivante legende encre={0.65} className="w-[220px]" />
+                <Credit className="rayn-entree text-[0.9rem] text-cendre" />
               </footer>
             </main>
             <BarreMobile actionFlottante={<BoutonNouvelleTache flottant />} />

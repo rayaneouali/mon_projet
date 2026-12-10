@@ -1,6 +1,6 @@
 import { ChampParticules } from "@/components/decor/ChampParticules";
 import { Logo } from "@/components/marque/Logo";
-import { SignatureVivante } from "@/components/marque/SignatureVivante";
+import { Credit } from "@/components/marque/RaynStudio";
 
 /** Mise en page plein écran des pages hors application (connexion, mot de passe…). */
 export default function LayoutPleinEcran({ children }: { children: React.ReactNode }) {
@@ -25,14 +25,14 @@ export default function LayoutPleinEcran({ children }: { children: React.ReactNo
           {children}
           {/* Téléphone : sous le formulaire. */}
           <div className="mt-12 flex justify-center md:hidden">
-            <SignatureVivante legende encre={0.7} delai={500} className="w-[230px]" />
+            <Credit className="rayn-entree text-[0.9rem] text-cendre" />
           </div>
         </div>
       </main>
 
-      {/* Grand écran : la signature s'écrit dans le coin, sous la planète de particules. */}
-      <div className="absolute bottom-6 right-8 hidden md:block">
-        <SignatureVivante legende encre={0.7} delai={1500} className="w-[clamp(280px,27vw,430px)]" />
+      {/* Grand écran : le crédit dans le coin, sous la planète de particules. */}
+      <div className="absolute bottom-8 right-10 hidden md:block">
+        <Credit className="rayn-entree text-[1.05rem] text-brume" />
       </div>
     </div>
   );

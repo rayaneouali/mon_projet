@@ -8,7 +8,6 @@
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-signature: "Mrs Saint Delafield", "Snell Roundhand", cursive;   /* la signature de l'auteur */
 
   /* Surfaces */
   --color-vide: #000000;
@@ -284,27 +283,29 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
   }
 }
 
-/* ---------- Signature vivante ---------- */
-.signature-plume { transition: opacity 0.3s ease; }
-.signature-etincelle {
+/* ---------- RAYN STUDIO : le logo du crédit « designed by » ---------- */
+.rayn-rayon,
+.rayn-pixel {
   transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
+  transition: transform 0.6s var(--ease-ressort);
 }
-.signature-vivante[data-etat="signe"] .signature-etincelle {
-  animation:
-    etincelle-eclot 0.8s var(--ease-ressort) both,
-    etincelle-scintille 3.6s ease-in-out 1.2s infinite;
+.rayn-rayon { transform-origin: 0 0; }
+.rayn-pixel { transform-origin: center; }
+.rayn-credit > span:first-child { transition: opacity 0.4s ease; }
+/* Au survol : « designed by » s'éclaire, le rayon s'allonge, le pixel pivote en losange. */
+.rayn-credit:hover > span:first-child { opacity: 0.9; }
+.rayn-credit:hover .rayn-rayon { transform: scale(1.14); }
+.rayn-credit:hover .rayn-pixel { transform: rotate(45deg) scale(1.5); }
+/* À l'apparition : le crédit monte, le rayon se trace, le pixel éclot.
+   (« backwards » : une fois l'animation finie, le survol reprend la main.) */
+.rayn-entree { animation: apparition 0.9s var(--ease-doux) 0.4s both; }
+.rayn-entree .rayn-rayon { animation: rayn-rayon 0.8s var(--ease-doux) 0.75s backwards; }
+.rayn-entree .rayn-pixel { animation: rayn-pixel 0.7s var(--ease-ressort) 1.2s backwards; }
+@keyframes rayn-rayon {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
-@keyframes etincelle-eclot {
-  0% { opacity: 0; transform: scale(0) rotate(-70deg); }
-  55% { opacity: 1; transform: scale(1.5) rotate(10deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
-}
-@keyframes etincelle-scintille {
-  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
-  50% { opacity: 0.7; transform: scale(0.82) rotate(-12deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .signature-vivante[data-etat="signe"] .signature-etincelle { animation: none; opacity: 1; }
+@keyframes rayn-pixel {
+  from { transform: scale(0) rotate(-90deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }

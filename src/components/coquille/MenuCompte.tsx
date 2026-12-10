@@ -6,7 +6,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { Avatar } from "@/components/ui/Avatar";
 import { ROLES, nomAffiche } from "@/lib/domaine/libelles";
-import { Mention } from "@/components/marque/Signature";
+import { Credit } from "@/components/marque/RaynStudio";
 import { nomComplet, ongletsFinaux } from "@/lib/domaine/onglets";
 
 export function MenuCompte() {
@@ -80,8 +80,8 @@ export function MenuCompte() {
               <LogOut className="size-4" /> Se déconnecter
             </button>
           </form>
-          <div className="mt-1 flex justify-center border-t border-white/[0.05] pb-0.5 pt-2">
-            <Mention />
+          <div className="mt-1 flex justify-center border-t border-white/[0.05] pb-1 pt-3">
+            <Credit className="text-[0.7rem] text-[#77777f]" />
           </div>
         </div>
       )}
