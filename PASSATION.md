@@ -1,0 +1,165 @@
+# Passation : héberger et déployer TEAMLINK (agenda multisecteur)
+
+Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'héberger sur un serveur (VPS). Le **README.md** reste la référence pour le fonctionnement, les rôles et les tests. Ce document se concentre sur ce qu'il faut savoir **pour déployer sans casser la sécurité**.
+
+---
+
+## 1. En bref
+
+| Élément | Valeur |
+| --- | --- |
+| Dépôt | `rayaneouali/mon_projet`, branche **`claude/great-mayer-pauahs`** (la branche `main` ne contient que le commit initial) |
+| Application | Agenda d'équipe multisecteur : un onglet par activité (Rack ; Transport avec ses sous-onglets Poids lourd et Poids léger ; TP), calendrier par onglet, vue combinée de Transport, espace admin « Équipe » |
+| Front + serveur | Next.js **16.5.1** (App Router, rendu à la demande), React 19.3, TypeScript |
+| Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
+| Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
+| Node.js | **20.9 ou plus récent** |
+| État | Fonctionnel et vérifié : 112 tests pgTAP (règles d'accès), 68 tests Vitest, lint, typecheck et build sans erreur |
+| Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
+
+La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
+
+---
+
+## 2. Architecture
+
+```
+Navigateur ──HTTPS──▶ Next.js (Node, port 3000 par défaut)
+    │                      │  pages rendues côté serveur avec la session de la personne
+    │                      │  actions serveur de l'espace Équipe (seul endroit qui utilise la clé secrète)
+    │                      ▼
+    └──────HTTPS──────▶ Supabase (API REST/Auth/Realtime) ──▶ Postgres + RLS
+```
+
+- **Le navigateur parle aussi directement à Supabase** (lecture et écriture des tâches, temps réel), avec la clé **publique**. C'est voulu : toute la sécurité est dans la base (RLS + déclencheurs). L'URL Supabase doit donc être joignable publiquement en HTTPS.
+- **La clé secrète** (`SUPABASE_SECRET_KEY`) n'est lue que dans `src/lib/supabase/admin.ts` (marqué `server-only`). Elle sert à deux choses : envoyer une invitation, bloquer ou débloquer un compte. Elle ne doit **jamais** être exposée au navigateur ni préfixée `NEXT_PUBLIC_`.
+- `src/proxy.ts` (l'équivalent du « middleware » dans Next 16) rafraîchit la session et renvoie vers `/connexion` quand on n'est pas connecté.
+- Aucun stockage de fichiers, aucune tâche planifiée, aucun service tiers en dehors de Supabase et de l'envoi d'emails (SMTP).
+
+Modèle de données (détail dans `supabase/migrations/`) :
+
+| Table | Rôle |
+| --- | --- |
+| `onglets` | Les onglets et sous-onglets (slug, nom, ordre, `parent_id` pour un sous-onglet). Un onglet s'ajoute avec une ligne SQL (README, section 5). Tâches et accès vont toujours dans un onglet « final » (jamais directement dans Transport). |
+| `profils` | Une ligne par compte (nom, `est_admin`, `actif`), créée automatiquement à la création du compte Auth. |
+| `acces_onglets` | Rôle d'une personne dans un onglet final : `employe` ou `responsable`. |
+| `taches` | Les tâches (onglet, titre, début/fin, véhicule, client, adresse, statut, urgente, assignée à, créée par, origine). |
+
+---
+
+## 3. Variables d'environnement
+
+| Variable | Où | Valeur |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | navigateur + serveur | URL publique HTTPS de l'API Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | navigateur + serveur | clé publique (`sb_publishable_…`) |
+| `SUPABASE_SECRET_KEY` | **serveur uniquement** | clé secrète (`sb_secret_…`) |
+| `NEXT_PUBLIC_SITE_URL` | serveur | URL publique de l'application, sans `/` final (sert aux liens d'invitation) |
+
+⚠️ **Les variables `NEXT_PUBLIC_*` sont figées dans le code au moment du `next build`.** Elles doivent donc avoir leurs valeurs de production **pendant la construction** (et pas seulement au démarrage). Avec Docker, les passer en arguments de construction, ou construire sur le serveur avec le bon fichier d'environnement.
+
+Le modèle est dans `.env.example`. Ne jamais committer de fichier `.env*` contenant de vraies clés (déjà ignorés par git).
+
+---
+
+## 4. Base de données
+
+### Migrations (à appliquer dans l'ordre)
+
+```
+supabase/migrations/20261208150000_schema.sql                     tables, contraintes, index
+supabase/migrations/20261208150100_fonctions_et_declencheurs.sql  fonctions prive.*, déclencheurs de contrôle
+supabase/migrations/20261208150200_regles_rls.sql                 toutes les règles d'accès
+supabase/migrations/20261208150300_onglets_initiaux.sql           premiers onglets + publication temps réel de `taches`
+supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets : Rack, Transport (Poids lourd, Poids léger), TP
+```
+
+- Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
+- Avec **Supabase auto-hébergé** : appliquer les 5 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+
+### Ce qu'il ne faut PAS envoyer en production
+
+- `supabase/seed.sql` : comptes et tâches **de démonstration** (mot de passe connu). Uniquement en local.
+- `supabase/config.jsonc` : réglages du Supabase **local** (ports 543xx, URL `localhost:3000`). Ils ne s'appliquent pas à un projet en ligne : voir la section 5.
+
+### Vérifier les règles d'accès
+
+`npm run db:test` lance les 112 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+
+---
+
+## 5. Réglages d'authentification à refaire en production
+
+À faire dans le tableau de bord Supabase (Cloud) ou dans la configuration de GoTrue (auto-hébergé : variables `GOTRUE_*` / `.env` du docker-compose Supabase) :
+
+| Réglage | Valeur | Pourquoi |
+| --- | --- | --- |
+| Inscriptions libres | **désactivées** | Seules les personnes invitées entrent |
+| Site URL | `https://<domaine de l'appli>` | Les emails utilisent `{{ .SiteURL }}/auth/confirmer?token_hash=…` |
+| Redirect URLs | `https://<domaine de l'appli>/**` | Retour après invitation / mot de passe oublié |
+| Durée des liens email (OTP) | `86400` s (24 h) | Une invitation reste valable une journée |
+| Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » | Email en français |
+| Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe » | Email en français |
+| SMTP | un vrai service (Resend, Brevo…) avec domaine validé | Indispensable avant d'inviter l'équipe |
+
+---
+
+## 6. Déployer l'application Next.js
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+- `npm start` écoute sur le **port 3000** (défaut de Next.js). Pour un autre port et n'écouter qu'en local : `npx next start -H 127.0.0.1 -p <port>`.
+- Mettre un **reverse proxy HTTPS** devant (Caddy, Nginx, Traefik…) : les cookies de session et l'installation sur téléphone (PWA) demandent HTTPS.
+- Faire tourner le processus avec un gestionnaire qui le relance (systemd, PM2, ou un conteneur avec `restart: unless-stopped`).
+- Pour une image Docker légère, on peut ajouter `output: "standalone"` dans `next.config.ts` (pas activé aujourd'hui).
+- Les en-têtes de sécurité (X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy) sont déjà posés par `next.config.ts`.
+
+> **Next.js 16 diffère des versions précédentes** (par exemple `proxy.ts` au lieu de `middleware.ts`, `params` et `searchParams` asynchrones). Avant de modifier le code ou la configuration Next, lire la documentation livrée dans `node_modules/next/dist/docs/` (voir `AGENTS.md`).
+
+### Créer le premier admin
+
+Une seule fois, une fois la base en place :
+
+```bash
+npm run creer-admin -- patron@entreprise.fr "Prénom Nom"
+```
+
+Le script lit `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` et `NEXT_PUBLIC_SITE_URL` (variables d'environnement ou `.env.local`). Option `--mot-de-passe "…"` si les emails ne partent pas encore. Personne ne peut devenir admin depuis l'application.
+
+---
+
+## 7. Serveur partagé : protéger la clé secrète
+
+D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont pas stockées sur le VPS, mais le fichier d'environnement de l'application contient `SUPABASE_SECRET_KEY`, qui **ignore toutes les règles RLS** : quiconque la lit peut lire et modifier toutes les données. Donc :
+
+- faire tourner l'application sous un **utilisateur système dédié**, propriétaire du dossier de l'application ;
+- fichier d'environnement en `chmod 600`, lisible par ce seul utilisateur, jamais dans le dépôt ;
+- les autres comptes du VPS ne doivent avoir ni `sudo`, ni appartenance au groupe `docker` (équivalent à `root`) ; un compte `root` peut tout lire, aucune règle de fichier ne l'en empêche ;
+- accès GitHub par **clé de déploiement SSH en lecture seule**, propre à ce dépôt ;
+- ne jamais coller de clé dans une conversation : écrire les valeurs directement dans le fichier sur le serveur ;
+- en cas de doute sur une fuite : régénérer la clé secrète dans Supabase (*Project Settings* → *API Keys*) puis redémarrer l'application.
+
+---
+
+## 8. Vérifications après le déploiement
+
+1. `https://<domaine>/` renvoie vers `/connexion`, qui s'affiche.
+2. L'admin se connecte, ouvre **Équipe**, invite une adresse de test : l'email arrive, le lien ouvre la page de choix du mot de passe sur le **bon domaine**.
+3. La personne invitée (employée d'un seul onglet) ne voit que cet onglet ; `/onglet/<autre-onglet>` affiche « Page introuvable ».
+4. Une tâche créée dans un navigateur apparaît sans recharger dans un autre (temps réel).
+5. Dans les outils du navigateur, aucune requête ni aucun fichier JavaScript ne contient la clé secrète (`sb_secret_…`).
+6. Un compte désactivé dans **Équipe** ne peut plus se connecter.
+
+---
+
+## 9. Décisions qui restent à prendre (hors du code)
+
+- ~~Supabase Cloud ou auto-hébergé~~ : **Supabase Cloud** (choisi). Attention : l'offre gratuite met le projet en pause après une semaine sans aucune activité.
+- Nom de domaine et certificat HTTPS.
+- Fournisseur SMTP.
+- Sauvegardes de la base : l'offre gratuite n'en fournit pas de téléchargeables ; prévoir `npx supabase db dump --data-only -f sauvegarde.sql` à intervalle régulier, stocké hors du VPS partagé.
+- Éventuellement : intégration continue (lint, typecheck, tests, build à chaque push) et supervision.

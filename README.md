@@ -8,6 +8,8 @@
 
 Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 
+> Héberger l'application sur un serveur : voir **[PASSATION.md](PASSATION.md)** (architecture, variables, base de données, réglages d'authentification, vérifications).
+
 - **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
 - **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
 - **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger** ; chaque tâche indique sa catégorie.
