@@ -30,7 +30,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 - **Une tâche sur plusieurs jours et plusieurs secteurs** : à la création, « Aussi dans d'autres secteurs » et « Ajouter un autre jour » créent d'un coup une occurrence par jour et par secteur (par exemple 2 jours × Rack + Poids lourd = 4 occurrences), liées entre elles (icône 🔗). Chaque occurrence a son propre statut et sa propre personne assignée ; la fiche liste les autres occurrences, et la suppression propose de tout supprimer.
 - **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
 - **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
-- Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
+- Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone : une bannière montre comment faire sur iPhone et iPad (Safari ne le propose jamais de lui-même) et donne un bouton « Installer » sur Android ; les emails d'invitation et de mot de passe le rappellent.
 
 Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
 
@@ -181,7 +181,7 @@ Ils vérifient notamment :
 - un compte désactivé ou un visiteur non connecté ne voit rien ;
 - une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié.
 
-**Tests de l'application** : 112 tests Vitest.
+**Tests de l'application** : 139 tests Vitest.
 
 ```bash
 npm test
@@ -376,10 +376,16 @@ Ensuite :
 
 ### Installer l'application sur un téléphone
 
-- **iPhone** : ouvrir l'adresse dans Safari, puis *Partager* → *Sur l'écran d'accueil*.
+- **iPhone** : ouvrir l'adresse dans Safari, toucher « ••• » en bas à droite (ou le bouton *Partager* sur les anciens iPhone), puis *Partager* → *Sur l'écran d'accueil* → *Ajouter*.
 - **Android** : ouvrir l'adresse dans Chrome, puis menu ⋮ → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
 
 TEAMLINK s'ouvre alors en plein écran, comme une application.
+
+Dans l'appli, une bannière en haut de page guide les employés (`components/coquille/BanniereInstallation.tsx`, règles dans `lib/domaine/installation.ts`) :
+
+- iPhone et iPad, dans Safari : les étapes ci-dessus ;
+- Android, dans Chrome : un bouton « Installer » (quand Chrome propose l'installation) ;
+- rien sur ordinateur, ni dans l'appli déjà installée ; « Plus tard » la cache 7 jours sur cet appareil.
 
 ---
 

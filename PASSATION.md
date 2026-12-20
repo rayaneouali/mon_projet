@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 173 tests pgTAP (règles d'accès), 112 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 173 tests pgTAP (règles d'accès), 139 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -106,6 +106,7 @@ supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la conn
 | Durée des liens email (OTP) | `86400` s (24 h) | Une invitation reste valable une journée |
 | Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » | Email en français |
 | Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe » | Email en français |
+| (les deux modèles) | à recopier dans Supabase **à chaque modification** des fichiers du dépôt | Supabase n'envoie que sa propre copie |
 | SMTP | un vrai service (Resend, Brevo…) avec domaine validé | Indispensable avant d'inviter l'équipe |
 
 ---
