@@ -11,9 +11,10 @@ export function messageErreur(erreur: unknown): string {
   if (message.includes("row-level security") || e.code === "42501") {
     return "Vous n'avez pas le droit de faire cette opération.";
   }
+  if (message.includes("coordonnees_telephone_unique")) return "Ce numéro est déjà utilisé par un autre compte.";
   if (message.includes("taches_fin_apres_debut")) return "L'heure de fin doit être après l'heure de début.";
   if (message.includes("taches_titre_non_vide")) return "Le titre est obligatoire (200 caractères maximum).";
-  if (message.includes("Invalid login credentials")) return "Email ou mot de passe incorrect.";
+  if (message.includes("Invalid login credentials")) return "Identifiant ou mot de passe incorrect.";
   if (message.includes("Email not confirmed")) return "Votre adresse email n'est pas encore confirmée.";
   if (message.includes("User is banned")) return "Ce compte a été désactivé. Contactez l'administrateur.";
   if (message.includes("Password should be") || message.includes("weak")) {

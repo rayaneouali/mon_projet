@@ -9,6 +9,7 @@ import { messageErreur } from "@/lib/domaine/erreurs";
 import { Alerte } from "@/components/ui/Alerte";
 import { ChampMotDePasse } from "@/components/ui/ChampMotDePasse";
 import { Rotor } from "@/components/ui/Chargement";
+import { connexionParTelephone } from "./actions";
 
 export function FormulaireConnexion({ suite }: { suite: string }) {
   const router = useRouter();
@@ -18,16 +19,25 @@ export function FormulaireConnexion({ suite }: { suite: string }) {
   async function soumettre(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const donnees = new FormData(e.currentTarget);
+    const identifiant = String(donnees.get("email")).trim();
+    const motDePasse = String(donnees.get("mot_de_passe"));
     setEnvoi(true);
     setErreur(null);
-    const { error } = await supabaseNavigateur().auth.signInWithPassword({
-      email: String(donnees.get("email")).trim(),
-      password: String(donnees.get("mot_de_passe")),
-    });
-    if (error) {
-      setErreur(messageErreur(error));
-      setEnvoi(false);
-      return;
+    // Une adresse email, ou un numéro de portable (comptes invités par SMS).
+    if (identifiant.includes("@")) {
+      const { error } = await supabaseNavigateur().auth.signInWithPassword({ email: identifiant, password: motDePasse });
+      if (error) {
+        setErreur(messageErreur(error));
+        setEnvoi(false);
+        return;
+      }
+    } else {
+      const r = await connexionParTelephone(identifiant, motDePasse);
+      if (!r.ok) {
+        setErreur(r.erreur);
+        setEnvoi(false);
+        return;
+      }
     }
     router.replace(suite);
     router.refresh();
@@ -39,16 +49,17 @@ export function FormulaireConnexion({ suite }: { suite: string }) {
 
       <div>
         <label htmlFor="email" className="mb-2 block text-sm text-brume">
-          Adresse email
+          Email ou numéro de portable
         </label>
         <input
           id="email"
           name="email"
-          type="email"
+          type="text"
           required
-          autoComplete="email"
-          inputMode="email"
-          placeholder="prenom@entreprise.fr"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="prenom@entreprise.fr ou 06 12 34 56 78"
           className="champ"
         />
       </div>

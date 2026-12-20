@@ -30,6 +30,17 @@ export async function creerTache(saisie: SaisieTache): Promise<Resultat<Tache>> 
   return { ok: true, valeur: data as unknown as Tache };
 }
 
+/**
+ * Crée d'un coup toutes les occurrences d'une tâche posée sur plusieurs jours
+ * ou plusieurs onglets. Une seule requête : tout est créé, ou rien.
+ */
+export async function creerTaches(saisies: SaisieTache[]): Promise<Resultat<number>> {
+  const { data, error } = await supabaseNavigateur().from("taches").insert(saisies).select("id");
+  if (error) return { ok: false, erreur: messageErreur(error) };
+  signalerChangement();
+  return { ok: true, valeur: data?.length ?? 0 };
+}
+
 export async function modifierTache(id: string, champs: Partial<SaisieTache>): Promise<Resultat<Tache>> {
   const { data, error } = await supabaseNavigateur().from("taches").update(champs).eq("id", id).select(SELECTION_TACHE).maybeSingle();
   if (error) return { ok: false, erreur: messageErreur(error) };
@@ -40,6 +51,15 @@ export async function modifierTache(id: string, champs: Partial<SaisieTache>): P
 
 export function changerStatut(id: string, statut: Statut) {
   return modifierTache(id, { statut });
+}
+
+/** Supprime toutes les occurrences d'un groupe que j'ai le droit de supprimer. Renvoie leur nombre. */
+export async function supprimerGroupe(groupeId: string): Promise<Resultat<number>> {
+  const { error, count } = await supabaseNavigateur().from("taches").delete({ count: "exact" }).eq("groupe_id", groupeId);
+  if (error) return { ok: false, erreur: messageErreur(error) };
+  if (!count) return { ok: false, erreur: "Vous n'avez pas le droit de supprimer ces tâches." };
+  signalerChangement();
+  return { ok: true, valeur: count };
 }
 
 export async function supprimerTache(id: string): Promise<Resultat<null>> {

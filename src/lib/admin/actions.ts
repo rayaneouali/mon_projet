@@ -7,6 +7,9 @@ import type { Role } from "@/lib/domaine/types";
 import { AccesRefuse, exigerAdmin } from "./garde";
 import { developperAcces, estRole, estUuid, normaliserEmail, normaliserNom, validerAcces } from "./validation";
 import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
+import { emailTechnique } from "@/lib/domaine/comptes";
+import { envoyerSms } from "@/lib/sms/envoi";
+import { messageLien } from "@/lib/sms/ovh.mjs";
 
 /**
  * Actions de l'espace admin, exécutées UNIQUEMENT sur le serveur.
@@ -42,6 +45,19 @@ const refus = (erreur: string): ResultatAdmin => ({ ok: false, erreur });
 function lienInvitation() {
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return `${site}/auth/confirmer?type=invite`;
+}
+
+/**
+ * Lien de choix du mot de passe à envoyer par SMS. Supabase fabrique un jeton
+ * à usage unique (valable la durée réglée pour les liens, 24 h) ; la page
+ * /auth/confirmer l'échange contre une session puis ouvre le choix du mot de passe.
+ */
+async function lienMotDePasse(email: string, bienvenue: boolean): Promise<string | null> {
+  const { data, error } = await supabaseAdmin().auth.admin.generateLink({ type: "recovery", email });
+  const jeton = data?.properties?.hashed_token;
+  if (error || !jeton) return null;
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return `${site}/auth/confirmer?token_hash=${jeton}&type=recovery${bienvenue ? "&bienvenue=1" : ""}`;
 }
 
 function estDejaInscrit(erreur: { message?: string; code?: string }) {
@@ -83,6 +99,93 @@ export async function inviter(saisie: { email: unknown; nom: unknown; acces: unk
 
     revalidatePath("/admin");
     return { ok: true, message: `Invitation envoyée à ${email}.` };
+  });
+}
+
+/**
+ * Invite une personne par son numéro de portable : le compte est créé sans
+ * adresse email réelle, et le lien de choix du mot de passe part par SMS.
+ * La personne se connecte ensuite avec son numéro et son mot de passe.
+ */
+export async function inviterParTelephone(saisie: { telephone: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ supabase }) => {
+    const telephone = typeof saisie.telephone === "string" ? normaliserTelephone(saisie.telephone) : null;
+    if (!telephone) return refus("Numéro de portable invalide. Exemple : 06 12 34 56 78.");
+    const nom = normaliserNom(saisie.nom);
+    if (!nom) return refus("Indiquez le nom de la personne : il s'affiche à la place d'une adresse email.");
+    const demandes = validerAcces(saisie.acces);
+    if (!demandes) return refus("Choisissez au moins un onglet et un rôle.");
+
+    const { data: onglets, error: eOnglets } = await supabase.from("onglets").select("id, parent_id");
+    if (eOnglets) return refus(messageErreur(eOnglets));
+    const acces = developperAcces(demandes, onglets ?? []);
+    if (!acces) return refus("Un des onglets choisis n'existe pas.");
+
+    const { data: dejaPris } = await supabase.from("coordonnees").select("profil_id").eq("telephone", telephone).maybeSingle();
+    if (dejaPris) return refus("Ce numéro est déjà utilisé par un autre compte.");
+
+    // Compte sans email réel (adresse technique, sans le numéro dedans).
+    const email = emailTechnique();
+    const { data, error } = await supabaseAdmin().auth.admin.createUser({ email, email_confirm: true, user_metadata: { nom } });
+    if (error || !data.user) return refus(error ? messageErreur(error) : "Le compte n'a pas pu être créé.");
+    const profilId = data.user.id;
+
+    // Accès et numéro : écrits avec la session de l'admin (la RLS revérifie).
+    // En cas d'échec, le compte à moitié créé est supprimé : on peut réessayer proprement.
+    const { error: eAcces } = await supabase
+      .from("acces_onglets")
+      .insert(acces.map((a) => ({ profil_id: profilId, onglet_id: a.ongletId, role: a.role })));
+    const { error: eTel } = eAcces ? { error: null } : await supabase.from("coordonnees").insert({ profil_id: profilId, telephone });
+    const echec = eAcces ?? eTel;
+    if (echec) {
+      await supabaseAdmin().auth.admin.deleteUser(profilId);
+      return refus(`Le compte n'a pas pu être créé : ${messageErreur(echec)}`);
+    }
+
+    revalidatePath("/admin");
+    const lien = await lienMotDePasse(email, true);
+    if (!lien) return refus("Compte créé, mais le lien n'a pas pu être préparé. Réessayez avec « Envoyer le lien par SMS ».");
+    const sms = await envoyerSms(telephone, messageLien({ type: "invitation", lien, nom }));
+    if (!sms.ok) return refus(`Compte créé, mais le SMS n'est pas parti (${sms.detail}). Réessayez avec « Envoyer le lien par SMS ».`);
+    return {
+      ok: true,
+      message: sms.simule
+        ? `Compte créé pour ${afficherTelephone(telephone)} (SMS simulé : les SMS ne sont pas encore activés sur le serveur).`
+        : `Invitation envoyée par SMS au ${afficherTelephone(telephone)}.`,
+    };
+  });
+}
+
+/**
+ * Envoie par SMS un lien de choix du mot de passe à une personne qui a un
+ * numéro : invitation pas encore utilisée, ou mot de passe oublié.
+ */
+export async function envoyerLienSms(profilId: unknown): Promise<ResultatAdmin> {
+  return enTantQuAdmin(async ({ supabase }) => {
+    if (!estUuid(profilId)) return refus("Personne inconnue.");
+    const [{ data: profil }, { data: coordonnees }] = await Promise.all([
+      supabase.from("profils").select("email, nom, actif").eq("id", profilId).maybeSingle(),
+      supabase.from("coordonnees").select("telephone").eq("profil_id", profilId).maybeSingle(),
+    ]);
+    if (!profil) return refus("Personne inconnue.");
+    if (!profil.actif) return refus("Ce compte est désactivé : réactivez-le d'abord.");
+    if (!coordonnees?.telephone) return refus("Aucun numéro de portable pour cette personne.");
+
+    const { data: compte } = await supabaseAdmin().auth.admin.getUserById(profilId);
+    const premiereFois = !compte?.user?.last_sign_in_at;
+    const lien = await lienMotDePasse(profil.email, premiereFois);
+    if (!lien) return refus("Le lien n'a pas pu être préparé. Réessayez.");
+    const sms = await envoyerSms(
+      coordonnees.telephone,
+      messageLien({ type: premiereFois ? "invitation" : "reinitialisation", lien, nom: profil.nom ?? "" }),
+    );
+    if (!sms.ok) return refus(`Le SMS n'est pas parti : ${sms.detail}`);
+    return {
+      ok: true,
+      message: sms.simule
+        ? `Lien préparé pour ${afficherTelephone(coordonnees.telephone)} (SMS simulé : les SMS ne sont pas encore activés sur le serveur).`
+        : `Lien envoyé par SMS au ${afficherTelephone(coordonnees.telephone)}.`,
+    };
   });
 }
 

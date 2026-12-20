@@ -29,8 +29,9 @@ export default function PageConfirmer() {
       const params = new URLSearchParams(window.location.search);
       const fragment = new URLSearchParams(window.location.hash.slice(1));
       const type = (params.get("type") ?? fragment.get("type")) as EmailOtpType | null;
+      // « bienvenue=1 » : lien d'invitation envoyé par SMS (jeton de type recovery).
       const destination =
-        type === "invite"
+        type === "invite" || params.get("bienvenue") === "1"
           ? "/definir-mot-de-passe?bienvenue=1"
           : type === "recovery"
             ? "/definir-mot-de-passe?reinitialisation=1"

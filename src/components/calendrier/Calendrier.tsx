@@ -12,7 +12,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/forma/theme.css";
 import "./calendrier.css";
 import { clsx } from "clsx";
-import { ChevronLeft, ChevronRight, EyeOff, Filter } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Filter, Link2 } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { useEditeurTache } from "@/components/taches/EditeurTache";
@@ -456,11 +456,12 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
       <span className="evt-liste flex min-w-0 items-center gap-3">
         <span className="size-2.5 shrink-0 rotate-45 rounded-[3px]" style={{ background: close ? "#4a4a52" : ORIGINES[t.origine].hex }} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {(urgente || manquee || categorie) && (
+          {(urgente || manquee || categorie || t.groupe_id) && (
             <span className="flex min-w-0 items-center gap-1.5">
               {urgente && <span className="evt-badge-urgent">Urgent</span>}
               {manquee && <span className="evt-badge-manquee">Manquée</span>}
               {categorie && <BadgeCategorie categorie={categorie} />}
+              {t.groupe_id && <Link2 className="size-3 shrink-0 text-cendre" aria-label="Tâche posée sur plusieurs jours ou secteurs" />}
             </span>
           )}
           <span className={clsx("truncate text-[0.95rem]", close && "text-cendre line-through")}>{t.titre}</span>
@@ -493,6 +494,7 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
         {manquee && !urgente && <span className="evt-badge-manquee">Manquée</span>}
         {categorie && <span className="evt-point-categorie" style={{ background: categorie.teinte }} title={categorie.nom} aria-label={categorie.nom} />}
         <span className="shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
+        {t.groupe_id && <Link2 className="size-3 shrink-0 opacity-70" aria-label="Tâche posée sur plusieurs jours ou secteurs" />}
       </span>
       <span className={clsx("min-w-0 font-medium leading-tight", arg.isShort ? "truncate" : "line-clamp-3", close && "line-through")}>{t.titre}</span>
       {!arg.isShort && (categorie || resumeCourt) && (

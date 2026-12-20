@@ -9,6 +9,7 @@ import { Alerte } from "@/components/ui/Alerte";
 import { ChampMotDePasse, JaugeMotDePasse } from "@/components/ui/ChampMotDePasse";
 import { Rotor } from "@/components/ui/Chargement";
 import { afficherTelephone, normaliserTelephone } from "@/lib/domaine/telephone";
+import { emailAffiche } from "@/lib/domaine/comptes";
 
 export function FormulairesProfil({
   nomInitial,
@@ -89,8 +90,8 @@ export function FormulairesProfil({
           <input id="nom" value={nom} onChange={(e) => setNom(e.target.value)} className="champ" maxLength={80} autoComplete="name" />
         </div>
         <div>
-          <p className="mb-2 text-sm text-brume">Email</p>
-          <p className="champ flex items-center text-cendre">{email}</p>
+          <p className="mb-2 text-sm text-brume">Connexion</p>
+          <p className="champ flex items-center text-cendre">{emailAffiche(email) || "Avec votre numéro de portable (ci-dessous)"}</p>
         </div>
         <button type="submit" className="bouton-contour" disabled={envoiNom || nom.trim() === nomInitial}>
           {envoiNom && <Rotor />} Enregistrer le nom

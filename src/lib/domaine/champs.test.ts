@@ -15,6 +15,8 @@ const tacheVide = {
   adresse_chargement: null,
   adresse_livraison: null,
   observations: null,
+  lieu: null,
+  commercial: null,
 };
 
 describe("champs propres à chaque onglet", () => {
@@ -27,6 +29,15 @@ describe("champs propres à chaque onglet", () => {
       "Adresse",
       "Adresse de chargement",
       "Adresse de livraison",
+      "Observations",
+    ]);
+  });
+
+  it("Commercial : client, lieu, nom du commercial, observations", () => {
+    expect(champsDeLOnglet({ champs: ["client", "lieu", "commercial", "observations"] }).map((c) => c.libelle)).toEqual([
+      "Client",
+      "Lieu",
+      "Nom du commercial",
       "Observations",
     ]);
   });

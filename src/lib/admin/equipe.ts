@@ -3,6 +3,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Onglet, Role } from "@/lib/domaine/types";
 import { exigerAdmin } from "./garde";
+import { estCompteTelephone } from "@/lib/domaine/comptes";
 
 export type Membre = {
   id: string;
@@ -46,7 +47,8 @@ export async function chargerEquipe(): Promise<Equipe> {
     for (const a of acces.data ?? []) if (a.profil_id === p.id) droits[a.onglet_id] = a.role;
     return {
       ...p,
-      en_attente: !u?.email_confirmed_at,
+      // Compte invité par SMS : en attente tant que la personne ne s'est jamais connectée.
+      en_attente: estCompteTelephone(p.email) ? !u?.last_sign_in_at : !u?.email_confirmed_at,
       invite_le: u?.invited_at ?? null,
       derniere_connexion: u?.last_sign_in_at ?? null,
       acces: droits,

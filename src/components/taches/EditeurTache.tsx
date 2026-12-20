@@ -3,7 +3,7 @@
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
-import { CalendarClock, Check, ExternalLink, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, ExternalLink, Link2, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -12,7 +12,9 @@ import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { BadgeManquee, BadgeUrgent, PastilleStatut, PuceOrigine } from "./Marqueurs";
 import { SelecteurStatut } from "./SelecteurStatut";
 import { IconeChamp } from "./IconeChamp";
-import { changerStatut, creerTache, modifierTache, supprimerTache } from "@/lib/domaine/mutations";
+import { OccurrencesLiees, useOccurrences } from "./OccurrencesLiees";
+import { changerStatut, creerTache, creerTaches, modifierTache, supprimerGroupe, supprimerTache } from "@/lib/domaine/mutations";
+import { joursDistincts, planifierOccurrences, resumeOccurrences } from "@/lib/domaine/occurrences";
 import { estManquee } from "@/lib/domaine/requetes";
 import { depuisChamps, heure, jourLong, jourRelatif, maintenant, plageHoraire, relatif, versChamps, versParis } from "@/lib/domaine/dates";
 import { libelleStatut, nomAffiche, ORIGINES, ROLES } from "@/lib/domaine/libelles";
@@ -112,6 +114,9 @@ type Valeurs = {
   heureDebut: string;
   avecFin: boolean;
   dateFin: string;
+  /** Création seulement : autres jours et autres onglets où poser la même tâche. */
+  autresJours: string[];
+  autresOnglets: string[];
   heureFin: string;
   /** Champs propres à l'onglet (véhicule, chauffeur, adresses, observations…). */
   details: DetailsSaisis;
@@ -137,6 +142,8 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
       date: d.date,
       heureDebut: d.heure,
       avecFin: t.fin !== null,
+      autresJours: [],
+      autresOnglets: [],
       dateFin: f.date,
       heureFin: f.heure,
       details: detailsDe(t),
@@ -158,6 +165,8 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
     date: debut.toFormat("yyyy-LL-dd"),
     heureDebut: debut.toFormat("HH:mm"),
     avecFin: fin !== null,
+    autresJours: [],
+    autresOnglets: [],
     dateFin: finParDefaut.toFormat("yyyy-LL-dd"),
     heureFin: finParDefaut.toFormat("HH:mm"),
     details: detailsVides(),
@@ -195,6 +204,9 @@ function Formulaire({
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [confirmerSuppression, setConfirmerSuppression] = useState(false);
+  const [supprimerTout, setSupprimerTout] = useState(false);
+  const occurrences = useOccurrences(tache);
+  const { ouvrir } = useEditeurTache();
   const refTitre = useRef<HTMLTextAreaElement>(null);
 
   const creation = ouverture.mode === "creation";
@@ -231,7 +243,12 @@ function Formulaire({
     setErreur(null);
     setV((p) => {
       const dispo = assignablesDans(ctx, id).some((x) => x.id === p.assigneeId);
-      return { ...p, ongletId: id, assigneeId: dispo ? p.assigneeId : estEncadrement(ctx, id) ? "" : ctx.moi.id };
+      return {
+        ...p,
+        ongletId: id,
+        autresOnglets: p.autresOnglets.filter((o) => o !== id),
+        assigneeId: dispo ? p.assigneeId : estEncadrement(ctx, id) ? "" : ctx.moi.id,
+      };
     });
   };
 
@@ -259,6 +276,38 @@ function Formulaire({
       if (new Date(fin) < new Date(debut)) return setErreur("La fin doit être après le début.");
     }
 
+    // Création sur plusieurs jours et / ou plusieurs onglets : une occurrence chacun.
+    const jours = joursDistincts(v.date, v.autresJours);
+    const onglets = [v.ongletId, ...v.autresOnglets.filter((o) => o !== v.ongletId)];
+    if (creation && jours.length * onglets.length > 1) {
+      const duree = fin ? Math.round((new Date(fin).getTime() - new Date(debut).getTime()) / 60_000) : null;
+      const occurrences = planifierOccurrences({
+        dates: jours,
+        heureDebut: v.heureDebut,
+        dureeMinutes: duree,
+        onglets: onglets.map((id) => ({
+          id,
+          champs: ctx.onglets.find((o) => o.id === id)?.champs ?? [],
+          // Même personne dans les autres onglets si elle peut y être assignée, sinon personne.
+          assigneeId: v.assigneeId && assignablesDans(ctx, id).some((p) => p.id === v.assigneeId) ? v.assigneeId : null,
+        })),
+        titre,
+        statut: v.statut,
+        urgente: v.urgente,
+        details: v.details,
+        groupeId: crypto.randomUUID(),
+      });
+      if (!occurrences) return setErreur("Un des jours choisis n'est pas valable.");
+      setEnvoi(true);
+      const r = await creerTaches(occurrences);
+      setEnvoi(false);
+      if (!r.ok) return setErreur(r.erreur);
+      marquerSale(false);
+      notifier(`Tâche ajoutée : ${r.valeur} occurrences liées.`);
+      fermer(true);
+      return;
+    }
+
     const saisie: SaisieTache = {
       onglet_id: v.ongletId,
       titre,
@@ -283,6 +332,15 @@ function Formulaire({
   async function supprimer() {
     if (!tache) return;
     setEnvoi(true);
+    if (supprimerTout && tache.groupe_id) {
+      const r = await supprimerGroupe(tache.groupe_id);
+      setEnvoi(false);
+      if (!r.ok) return setErreur(r.erreur);
+      marquerSale(false);
+      notifier(`${r.valeur} occurrences supprimées.`);
+      fermer(true);
+      return;
+    }
     const r = await supprimerTache(tache.id);
     setEnvoi(false);
     if (!r.ok) return setErreur(r.erreur);
@@ -293,6 +351,14 @@ function Formulaire({
 
   const ongletChoisi = ctx.onglets.find((o) => o.id === v.ongletId);
   const nomOnglet = nomComplet(ctx.onglets, ongletChoisi);
+  // Création multiple : les cases de tous les onglets choisis (sans doublon).
+  const ongletsChoisis = [ongletChoisi, ...v.autresOnglets.map((id) => ctx.onglets.find((o) => o.id === id))].filter((o) => o !== undefined);
+  const champsAffiches = ongletsChoisis
+    .flatMap((o) => champsDeLOnglet(o))
+    .filter((c, i, tous) => tous.findIndex((x) => x.colonne === c.colonne) === i);
+  const nbJours = joursDistincts(v.date, v.autresJours).length;
+  const nbOnglets = 1 + v.autresOnglets.length;
+  const autresCreables = creation ? ongletsCreables(ctx).filter((o) => o.id !== v.ongletId) : [];
   const manquee = tache ? estManquee({ debut: tache.debut, statut: v.statut }) : false;
 
   return (
@@ -355,6 +421,33 @@ function Formulaire({
                 );
               })}
             </div>
+            {autresCreables.length > 0 && (
+              <div className="mt-3">
+                <p className="mb-2 text-xs text-cendre">Aussi dans d&apos;autres secteurs (facultatif)</p>
+                <div className="flex flex-wrap gap-2">
+                  {autresCreables.map((o) => {
+                    const coche = v.autresOnglets.includes(o.id);
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-pressed={coche}
+                        onClick={() =>
+                          maj("autresOnglets", coche ? v.autresOnglets.filter((x) => x !== o.id) : [...v.autresOnglets, o.id])
+                        }
+                        className={clsx(
+                          "inline-flex min-h-9 items-center gap-2 rounded-full border border-dashed px-3.5 text-[0.8rem] transition-all duration-300",
+                          coche ? "border-white/60 bg-white/10 text-white" : "border-white/15 text-cendre hover:border-white/30 hover:text-white",
+                        )}
+                      >
+                        {coche ? <Check className="size-3.5" /> : <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ctx.onglets, o) }} />}
+                        {nomComplet(ctx.onglets, o)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </Section>
         )}
 
@@ -399,6 +492,39 @@ function Formulaire({
             <button type="button" onClick={() => maj("avecFin", true)} className="bouton-fantome -ml-3 mt-1">
               + Ajouter une heure de fin
             </button>
+          )}
+          {creation && (
+            <div className="mt-1">
+              {v.autresJours.map((jour, i) => (
+                <div key={i} className="mt-2 flex items-center gap-2 animate-fondu">
+                  <CalendarPlus className="size-4 shrink-0 text-cendre" aria-hidden="true" />
+                  <input
+                    type="date"
+                    aria-label={`Autre jour ${i + 1}`}
+                    value={jour}
+                    onChange={(e) => maj("autresJours", v.autresJours.map((d, j) => (j === i ? e.target.value : d)))}
+                    className="champ flex-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => maj("autresJours", v.autresJours.filter((_, j) => j !== i))}
+                    aria-label="Retirer ce jour"
+                    className="rounded-full p-2 text-cendre hover:bg-white/5 hover:text-white"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => maj("autresJours", [...v.autresJours, ""])} className="bouton-fantome -ml-3 mt-1">
+                + Ajouter un autre jour (même heure)
+              </button>
+            </div>
+          )}
+          {creation && nbJours * nbOnglets > 1 && (
+            <p className="mt-3 flex gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-brume animate-fondu">
+              <Link2 className="mt-0.5 size-3.5 shrink-0 text-cendre" />
+              {resumeOccurrences(nbJours, nbOnglets)}
+            </p>
           )}
         </Section>
 
@@ -464,13 +590,19 @@ function Formulaire({
         </Section>
 
         {/* Détails : les cases propres à l'onglet choisi */}
-        <Section libelle={`Détails${nomOnglet ? ` · ${nomOnglet}` : ""}`}>
+        <Section libelle={nbOnglets > 1 ? "Détails · tous les secteurs choisis" : `Détails${nomOnglet ? ` · ${nomOnglet}` : ""}`}>
           <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
-            {champsDeLOnglet(ongletChoisi).map((champ) => (
+            {champsAffiches.map((champ) => (
               <ChampDetail key={champ.colonne} champ={champ} valeur={v.details[champ.colonne]} onChange={(x) => majDetail(champ.colonne, x)} />
             ))}
           </div>
         </Section>
+
+        {tache && occurrences.length > 1 && (
+          <div className="mt-8">
+            <OccurrencesLiees occurrences={occurrences} actuelle={tache.id} ouvrir={ouvrir} />
+          </div>
+        )}
 
         {tache && <MetaTache tache={tache} />}
 
@@ -480,6 +612,12 @@ function Formulaire({
             {confirmerSuppression ? (
               <div className="flex flex-wrap items-center gap-3 animate-fondu">
                 <span className="text-sm text-brume">Supprimer définitivement cette tâche ?</span>
+                {occurrences.length > 1 && (
+                  <label className="flex w-full items-center gap-2 text-sm text-brume">
+                    <input type="checkbox" checked={supprimerTout} onChange={(e) => setSupprimerTout(e.target.checked)} className="size-4 accent-[#ff4d5e]" />
+                    Supprimer aussi les {occurrences.length - 1} autres occurrences (jours et secteurs liés)
+                  </label>
+                )}
                 <button type="button" onClick={supprimer} disabled={envoi} className="bouton-contour border-corail/60 text-[#ff8f9a] hover:bg-corail/10">
                   Oui, supprimer
                 </button>
@@ -540,6 +678,8 @@ function Lecture({
   const statutModifiable = peutChangerStatut(ctx, tache);
   const ongletTache = ctx.onglets.find((o) => o.id === tache.onglet_id);
   const details = detailsRemplis(ongletTache, tache);
+  const occurrencesLecture = useOccurrences(tache);
+  const { ouvrir: ouvrirLecture } = useEditeurTache();
   const manquee = estManquee(tache);
 
   async function choisir(s: Statut) {
@@ -628,6 +768,12 @@ function Lecture({
             <span className="text-[0.95rem]">{tache.assignee ? (tache.assignee.id === ctx.moi.id ? "Vous" : nomAffiche(tache.assignee)) : "Personne"}</span>
           </div>
         </Section>
+
+        {occurrencesLecture.length > 1 && (
+          <div className="mt-8">
+            <OccurrencesLiees occurrences={occurrencesLecture} actuelle={tache.id} ouvrir={ouvrirLecture} />
+          </div>
+        )}
 
         <MetaTache tache={tache} />
 

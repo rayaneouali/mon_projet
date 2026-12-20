@@ -52,6 +52,9 @@ export function FormulaireOubli() {
           Adresse email
         </label>
         <input id="email" name="email" type="email" required autoComplete="email" className="champ" placeholder="prenom@entreprise.fr" />
+        <p className="mt-2 text-xs leading-relaxed text-cendre">
+          Vous vous connectez avec votre numéro de portable ? Demandez à votre administrateur de vous renvoyer un lien par SMS.
+        </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
         <button type="submit" className="bouton-principal" disabled={envoi}>

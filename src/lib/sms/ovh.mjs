@@ -1,5 +1,6 @@
 /**
- * Outils des rappels SMS (utilisés par scripts/envoyer-rappels.mjs, testés par sms.test.mjs).
+ * Envoi de SMS par OVHcloud (rappels des tâches urgentes, liens d'invitation).
+ * Utilisé par scripts/envoyer-rappels.mjs et par l'application (src/lib/sms/envoi.ts), testé par ovh.test.mjs.
  *
  *  - construireMessage : le texte du SMS, toujours en 1 seul SMS (160 caractères,
  *    alphabet SMS standard, sinon l'opérateur facture 2 ou 3 SMS) ;
@@ -70,6 +71,20 @@ export function construireMessage({ rappel, titre, debut, onglet, maintenant = n
   const message = `${debutTexte}${t}${lieu}${fin}`;
   // Filet de sécurité : jamais plus d'un SMS.
   return message.length <= LONGUEUR_SMS ? message : message.slice(0, LONGUEUR_SMS);
+}
+
+/**
+ * SMS contenant le lien de choix du mot de passe (invitation ou mot de passe oublié).
+ * Le lien est long : ce SMS en compte 2 (concaténés automatiquement par l'opérateur).
+ */
+export function messageLien({ type, lien, nom = "" }) {
+  const prenom = versAlphabetSms(nom.trim().split(/\s+/)[0] ?? "");
+  const bonjour = prenom ? `Bonjour ${prenom}, ` : "";
+  const texte =
+    type === "invitation"
+      ? `TEAMLINK : ${bonjour}votre acces est pret. Choisissez votre mot de passe (lien valable 24 h) : ${lien}`
+      : `TEAMLINK : ${bonjour}voici un lien pour choisir un nouveau mot de passe (valable 24 h) : ${lien}`;
+  return versAlphabetSms(texte);
 }
 
 /** « +33612345678 » → « +336******78 » (pour les journaux). */

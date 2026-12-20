@@ -51,6 +51,10 @@ export type SaisieTache = {
   adresse_chargement: string | null;
   adresse_livraison: string | null;
   observations: string | null;
+  lieu: string | null;
+  commercial: string | null;
+  /** Occurrences d'une même tâche (plusieurs jours / secteurs) : même valeur. Fixé à la création. */
+  groupe_id?: string | null;
   statut: Statut;
   urgente: boolean;
   assignee_id: string | null;

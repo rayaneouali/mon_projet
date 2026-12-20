@@ -20,6 +20,8 @@ export const COLONNES_DETAILS = [
   "adresse_chargement",
   "adresse_livraison",
   "observations",
+  "lieu",
+  "commercial",
 ] as const;
 
 export type ColonneDetail = (typeof COLONNES_DETAILS)[number];
@@ -33,7 +35,7 @@ export type DefinitionChamp = {
   exemple: string;
   nature: NatureChamp;
   /** Nom de l'icône (voir IconeChamp). */
-  icone: "vehicule" | "personne" | "adresse" | "chargement" | "livraison" | "code" | "equipe" | "note";
+  icone: "vehicule" | "personne" | "adresse" | "chargement" | "livraison" | "code" | "equipe" | "note" | "commercial";
   longueurMax: number;
 };
 
@@ -68,6 +70,8 @@ export const CHAMPS = {
     icone: "livraison",
     longueurMax: 300,
   },
+  lieu: { colonne: "lieu", libelle: "Lieu", exemple: "Lieu du rendez-vous", nature: "adresse", icone: "adresse", longueurMax: 300 },
+  commercial: { colonne: "commercial", libelle: "Nom du commercial", exemple: "Prénom Nom", nature: "texte", icone: "commercial", longueurMax: 120 },
   observations: {
     colonne: "observations",
     libelle: "Observations",

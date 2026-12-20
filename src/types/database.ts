@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"taches": {
                   Row: {
-                    "adresse": string | null,"adresse_chargement": string | null,"adresse_livraison": string | null,"assignee_id": string | null,"chauffeur": string | null,"chef_equipe": string | null,"client": string | null,"code_tournee": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"id": string,"modifie_le": string,"observations": string | null,"onglet_id": string,"origine": Database["public"]['Enums']["origine_tache"],"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
+                    "adresse": string | null,"adresse_chargement": string | null,"adresse_livraison": string | null,"assignee_id": string | null,"chauffeur": string | null,"chef_equipe": string | null,"client": string | null,"code_tournee": string | null,"commercial": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"groupe_id": string | null,"id": string,"lieu": string | null,"modifie_le": string,"observations": string | null,"onglet_id": string,"origine": Database["public"]['Enums']["origine_tache"],"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"observations"?: string | null,"onglet_id": string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id": string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Update: {
-                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"id"?: string,"modifie_le"?: string,"observations"?: string | null,"onglet_id"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Relationships: [
                     {
@@ -167,7 +167,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "noter_rappel":
+            "email_du_telephone":
+{ Args: { "p_telephone": string }; Returns: string
+                           },
+"noter_rappel":
 { Args: { "p_debut": string,"p_detail"?: string,"p_profil": string,"p_rappel": Database["public"]['Enums']["rappel_sms"],"p_reussi": boolean,"p_tache": string }; Returns: undefined
                            },
 "rappels_a_envoyer":

@@ -32,6 +32,17 @@ describe("clé secrète Supabase", () => {
     }
   });
 
+  it("les clés OVH (SMS) ne sont lues que dans src/lib/sms/envoi.ts, marqué server-only", () => {
+    const lecteurs = sources.filter((f) => /OVH_(APP_SECRET|CONSUMER_KEY|APP_KEY)/.test(f.code)).map((f) => f.chemin);
+    expect(lecteurs).toEqual([join("lib", "sms", "envoi.ts")]);
+    expect(readFileSync(join(RACINE, "lib", "sms", "envoi.ts"), "utf8")).toMatch(/^import "server-only";/);
+    const fautifs = sources
+      .filter((f) => /^["']use client["']/.test(f.code.trimStart()))
+      .filter((f) => /@\/lib\/sms\/envoi["']/.test(f.code))
+      .map((f) => f.chemin);
+    expect(fautifs).toEqual([]);
+  });
+
   it("aucun composant navigateur n'importe le client « super-pouvoirs »", () => {
     const fautifs = sources
       .filter((f) => /^["']use client["']/.test(f.code.trimStart()))

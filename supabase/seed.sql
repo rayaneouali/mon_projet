@@ -211,3 +211,21 @@ from (values
   ('Visite de chantier VRD', null, null, 'Apporter les plans et le métré.')
 ) as v(titre, chargement, livraison, obs)
 where t.titre = v.titre and t.onglet_id in (select id from public.onglets where slug in ('poids-lourd', 'tp'));
+
+-- -----------------------------------------------------------------------------
+-- COMMERCIAL (onglet ajouté par la migration « secteur commercial ») :
+-- pas encore d'équipe, tâches de l'admin.
+-- -----------------------------------------------------------------------------
+insert into public.taches (onglet_id, titre, debut, fin, client, lieu, commercial, observations, urgente, cree_par)
+select
+  (select id from public.onglets where slug = 'commercial'),
+  t.titre, t.debut, t.fin, t.client, t.lieu, t.commercial, t.obs, t.urgente,
+  (select id from public.profils where email = 'patron@agenda.test')
+from (values
+  ('Rendez-vous client entrepôt Rungis', pg_temp.a(1, '14:00'), pg_temp.a(1, '15:30'),
+   'Logistique Rungis', 'MIN de Rungis, 94150 Rungis', 'Karim Benali', 'Présenter l''offre racks + transport.', false),
+  ('Salon de l''intralogistique', pg_temp.a(4, '09:00'), pg_temp.a(4, '18:00'),
+   null, 'Paris Expo Porte de Versailles, 75015 Paris', 'Karim Benali', 'Stand B12. Prévoir les brochures et le catalogue racks.', false),
+  ('Relance devis Pharmacie du Marché', pg_temp.a(0, '17:00'), null,
+   'Pharmacie du Marché', null, 'Karim Benali', null, true)
+) as t(titre, debut, fin, client, lieu, commercial, obs, urgente);

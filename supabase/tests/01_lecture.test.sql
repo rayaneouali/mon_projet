@@ -163,7 +163,7 @@ select tests.se_connecter('admin@rls.test');
 select is((select count(*)::int from public.taches), 9, 'L''admin voit toutes les tâches de tous les onglets');
 select set_eq(
   $$ select slug from public.onglets $$,
-  array['rack', 'transport', 'poids-lourd', 'poids-leger', 'tp'],
+  array['rack', 'transport', 'poids-lourd', 'poids-leger', 'tp', 'commercial'],
   'L''admin voit tous les onglets et sous-onglets'
 );
 select is((select count(*)::int from public.profils where email like '%@rls.test'), 9, 'L''admin voit tous les profils');

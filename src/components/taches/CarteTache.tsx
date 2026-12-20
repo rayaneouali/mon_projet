@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Check, Play } from "lucide-react";
+import { Check, Link2, Play } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -118,6 +118,11 @@ export function CarteTache({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           {t.urgente && !close && <BadgeUrgent />}
           {manquee && moment !== "retard" && <BadgeManquee />}
+          {t.groupe_id && (
+            <span title="Tâche posée sur plusieurs jours ou secteurs" className="inline-flex items-center text-cendre">
+              <Link2 className="size-3.5" aria-label="Tâche posée sur plusieurs jours ou secteurs" />
+            </span>
+          )}
           {montrerOnglet && t.onglet && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2 py-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.12em] text-brume">
               <span className="size-1.5 rounded-full" style={{ background: teinteOnglet(ctx.onglets, ongletTache) }} />
