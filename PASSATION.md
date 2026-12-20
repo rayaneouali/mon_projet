@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 131 tests pgTAP (règles d'accès), 74 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 154 tests pgTAP (règles d'accès), 106 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -73,10 +73,11 @@ supabase/migrations/20261208150200_regles_rls.sql                 toutes les rè
 supabase/migrations/20261208150300_onglets_initiaux.sql           premiers onglets + publication temps réel de `taches`
 supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets : Rack, Transport (Poids lourd, Poids léger), TP
 supabase/migrations/20261220100000_champs_par_onglet.sql          cases de tâche propres à chaque onglet (chauffeur, code tournée, adresses de chargement / livraison, observations…)
+supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 6 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 7 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -85,7 +86,7 @@ supabase/migrations/20261220100000_champs_par_onglet.sql          cases de tâch
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 131 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 154 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 
@@ -133,7 +134,37 @@ Le script lit `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` et `NEXT_PUBLIC_
 
 ---
 
-## 7. Serveur partagé : protéger la clé secrète
+## 7. Rappels SMS des tâches urgentes
+
+Pour chaque tâche **urgente** non terminée, un SMS **24 h avant** son début, puis un **1 h avant**. Le SMS va à la personne assignée ; s'il n'y en a pas, aux responsables de l'onglet. Seuls les comptes actifs qui ont un numéro et n'ont pas coupé les SMS sont concernés. Un même rappel n'est jamais envoyé deux fois ; une tâche déplacée repart avec de nouveaux rappels.
+
+- **Numéros** : chacun saisit le sien dans « Mon profil » (et peut couper les SMS), l'admin peut le saisir dans Équipe. Ils sont rangés dans la table `coordonnees`, lisible seulement par la personne et l'admin.
+- **Envoi** : le script `scripts/envoyer-rappels.mjs` (`npm run rappels`), à lancer **chaque minute** sur le serveur (minuteur systemd, sous l'utilisateur de l'appli). Il demande la liste à la base (`rappels_a_envoyer`), envoie par l'**API OVHcloud SMS**, puis note chaque envoi (`noter_rappel`). Ces deux fonctions et le journal `rappels_envoyes` ne sont accessibles qu'avec la clé secrète.
+- **Texte** : toujours **1 seul SMS** (160 caractères, accents convertis au besoin), par exemple : « TEAMLINK - URGENT demain 08h00 : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr ».
+
+### Variables du script (en plus de celles de l'appli)
+
+| Variable | Rôle |
+| --- | --- |
+| `SMS_MODE` | `journal` (défaut) : affiche les SMS dans les journaux **sans les envoyer** ; `envoi` : envoie réellement |
+| `SMS_MAX_PAR_PASSAGE` | garde-fou contre un emballement (défaut 30 SMS par minute) |
+| `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY` | clés de l'API OVHcloud, limitées si possible au droit `POST /sms/<service>/jobs` |
+| `OVH_SMS_SERVICE` | le compte SMS OVH, par exemple `sms-ab12345-1` |
+| `OVH_SMS_EXPEDITEUR` | facultatif : `TEAMLINK` une fois l'expéditeur validé par OVH ; vide = OVH envoie depuis un numéro court |
+
+Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'utilisateur de l'appli seul, jamais préfixées `NEXT_PUBLIC_`.
+
+### Mise en place sur le serveur
+
+1. Appliquer la migration `20261220110000_rappels_sms.sql`, puis redéployer l'appli.
+2. Créer le compte SMS OVH, acheter un premier pack de crédits, créer les clés d'API ; demander l'expéditeur `TEAMLINK` (validation par OVH).
+3. Un service systemd `oneshot` qui lance `node scripts/envoyer-rappels.mjs` dans le dossier de l'appli, sous son utilisateur, avec les fichiers d'environnement ; et un minuteur toutes les minutes.
+4. Laisser d'abord `SMS_MODE=journal` et lire les journaux, puis passer à `envoi`.
+5. Test réel : saisir son numéro dans « Mon profil », créer une tâche urgente qui commence dans moins de 24 h et se l'assigner : le SMS part à la minute suivante.
+
+---
+
+## 8. Serveur partagé : protéger la clé secrète
 
 D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont pas stockées sur le VPS, mais le fichier d'environnement de l'application contient `SUPABASE_SECRET_KEY`, qui **ignore toutes les règles RLS** : quiconque la lit peut lire et modifier toutes les données. Donc :
 
@@ -146,7 +177,7 @@ D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont 
 
 ---
 
-## 8. Vérifications après le déploiement
+## 9. Vérifications après le déploiement
 
 1. `https://<domaine>/` renvoie vers `/connexion`, qui s'affiche.
 2. L'admin se connecte, ouvre **Équipe**, invite une adresse de test : l'email arrive, le lien ouvre la page de choix du mot de passe sur le **bon domaine**.
@@ -157,7 +188,7 @@ D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont 
 
 ---
 
-## 9. Décisions qui restent à prendre (hors du code)
+## 10. Décisions qui restent à prendre (hors du code)
 
 - ~~Supabase Cloud ou auto-hébergé~~ : **Supabase Cloud** (choisi). Attention : l'offre gratuite met le projet en pause après une semaine sans aucune activité.
 - Nom de domaine et certificat HTTPS.

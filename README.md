@@ -25,6 +25,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
   La couleur indique l'origine :
   - ◆ violet : créée par l'encadrement ;
   - ◆ ambre : créée par un employé.
+- **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
 - **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
 
@@ -157,7 +158,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 131 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 154 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -176,7 +177,7 @@ Ils vérifient notamment :
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
-**Tests de l'application** : 74 tests Vitest.
+**Tests de l'application** : 106 tests Vitest.
 
 ```bash
 npm test
@@ -390,7 +391,7 @@ supabase/
     …_regles_rls.sql             TOUTES les règles d'accès
     …_onglets_initiaux.sql       les premiers onglets
     …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
-  tests/                      les 131 tests pgTAP des règles d'accès
+  tests/                      les 154 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
