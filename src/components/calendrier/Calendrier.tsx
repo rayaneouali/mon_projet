@@ -21,6 +21,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { tachesPeriode, estManquee, type FiltresCalendrier } from "@/lib/domaine/requetes";
+import { detailsRemplis } from "@/lib/domaine/champs";
 import { modifierTache } from "@/lib/domaine/mutations";
 import { FUSEAU, jourCourt, versParis } from "@/lib/domaine/dates";
 import { nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
@@ -443,6 +444,12 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
   const close = t.statut === "terminee" || t.statut === "annulee";
   const urgente = t.urgente && !close;
   const manquee = estManquee(t);
+  // Les champs remplis propres à l'onglet de la tâche (sans les observations, trop longues ici).
+  const valeurs = detailsRemplis(t.onglet, t)
+    .filter((d) => d.champ.nature !== "long")
+    .map((d) => d.valeur);
+  const resume = valeurs.join(" · ");
+  const resumeCourt = valeurs.slice(0, 2).join(" · ");
 
   if (liste) {
     return (
@@ -457,9 +464,7 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
             </span>
           )}
           <span className={clsx("truncate text-[0.95rem]", close && "text-cendre line-through")}>{t.titre}</span>
-          {(t.client || t.vehicule || t.adresse) && (
-            <span className="truncate text-xs text-cendre">{[t.client, t.vehicule, t.adresse].filter(Boolean).join(" · ")}</span>
-          )}
+          {resume && <span className="truncate text-xs text-cendre">{resume}</span>}
         </span>
         <span className="hidden shrink-0 items-center gap-2 text-xs text-cendre sm:flex">
           {t.assignee ? (t.assignee.id === moiId ? "Moi" : nomAffiche(t.assignee)) : "Non assignée"}
@@ -490,11 +495,11 @@ function ContenuEvenement({ arg, moiId, categorie }: { arg: EventDisplayInfo; mo
         <span className="shrink-0 text-[0.7rem] tabular-nums opacity-80">{arg.timeText}</span>
       </span>
       <span className={clsx("min-w-0 font-medium leading-tight", arg.isShort ? "truncate" : "line-clamp-3", close && "line-through")}>{t.titre}</span>
-      {!arg.isShort && (categorie || t.client || t.vehicule) && (
+      {!arg.isShort && (categorie || resumeCourt) && (
         <span className="truncate text-[0.7rem]">
           {categorie && <span className="font-semibold">{categorie.nom}</span>}
-          {categorie && (t.client || t.vehicule) && <span className="opacity-75"> · </span>}
-          <span className="opacity-75">{[t.client, t.vehicule].filter(Boolean).join(" · ")}</span>
+          {categorie && resumeCourt && <span className="opacity-75"> · </span>}
+          <span className="opacity-75">{resumeCourt}</span>
         </span>
       )}
       {!arg.isShort && t.assignee && (

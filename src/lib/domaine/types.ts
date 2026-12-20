@@ -17,7 +17,8 @@ export type PersonneResume = Pick<Profil, "id" | "nom" | "email">;
 
 /** Une tâche avec son onglet, son assigné et son créateur. */
 export type Tache = TacheLigne & {
-  onglet: Pick<Onglet, "id" | "nom" | "slug"> | null;
+  /** Avec sa liste de champs (voir champs.ts). */
+  onglet: Pick<Onglet, "id" | "nom" | "slug" | "champs"> | null;
   assignee: PersonneResume | null;
   createur: PersonneResume | null;
 };
@@ -44,6 +45,12 @@ export type SaisieTache = {
   vehicule: string | null;
   client: string | null;
   adresse: string | null;
+  chauffeur: string | null;
+  code_tournee: string | null;
+  chef_equipe: string | null;
+  adresse_chargement: string | null;
+  adresse_livraison: string | null;
+  observations: string | null;
   statut: Statut;
   urgente: boolean;
   assignee_id: string | null;
@@ -51,4 +58,4 @@ export type SaisieTache = {
 
 /** Colonnes lues pour chaque tâche (avec les jointures). */
 export const SELECTION_TACHE =
-  "*, onglet:onglets(id, nom, slug), assignee:profils!taches_assignee_id_fkey(id, nom, email), createur:profils!taches_cree_par_fkey(id, nom, email)" as const;
+  "*, onglet:onglets(id, nom, slug, champs), assignee:profils!taches_assignee_id_fkey(id, nom, email), createur:profils!taches_cree_par_fkey(id, nom, email)" as const;

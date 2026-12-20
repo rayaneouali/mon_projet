@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 112 tests pgTAP (règles d'accès), 68 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 131 tests pgTAP (règles d'accès), 74 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -40,10 +40,10 @@ Modèle de données (détail dans `supabase/migrations/`) :
 
 | Table | Rôle |
 | --- | --- |
-| `onglets` | Les onglets et sous-onglets (slug, nom, ordre, `parent_id` pour un sous-onglet). Un onglet s'ajoute avec une ligne SQL (README, section 5). Tâches et accès vont toujours dans un onglet « final » (jamais directement dans Transport). |
+| `onglets` | Les onglets et sous-onglets (slug, nom, ordre, `parent_id` pour un sous-onglet, `champs` : cases de tâche proposées dans cet onglet). Un onglet s'ajoute avec une ligne SQL (README, section 5). Tâches et accès vont toujours dans un onglet « final » (jamais directement dans Transport). |
 | `profils` | Une ligne par compte (nom, `est_admin`, `actif`), créée automatiquement à la création du compte Auth. |
 | `acces_onglets` | Rôle d'une personne dans un onglet final : `employe` ou `responsable`. |
-| `taches` | Les tâches (onglet, titre, début/fin, véhicule, client, adresse, statut, urgente, assignée à, créée par, origine). |
+| `taches` | Les tâches (onglet, titre, début/fin, statut, urgente, assignée à, créée par, origine, et les cases propres aux onglets : véhicule, client, adresse, chauffeur, code tournée, chef d'équipe, adresses de chargement et de livraison, observations). |
 
 ---
 
@@ -72,10 +72,11 @@ supabase/migrations/20261208150100_fonctions_et_declencheurs.sql  fonctions priv
 supabase/migrations/20261208150200_regles_rls.sql                 toutes les règles d'accès
 supabase/migrations/20261208150300_onglets_initiaux.sql           premiers onglets + publication temps réel de `taches`
 supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets : Rack, Transport (Poids lourd, Poids léger), TP
+supabase/migrations/20261220100000_champs_par_onglet.sql          cases de tâche propres à chaque onglet (chauffeur, code tournée, adresses de chargement / livraison, observations…)
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 5 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 6 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -84,7 +85,7 @@ supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets :
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 112 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 131 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 

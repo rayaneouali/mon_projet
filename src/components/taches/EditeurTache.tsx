@@ -3,7 +3,7 @@
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
-import { CalendarClock, Car, Check, ExternalLink, MapPin, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
+import { CalendarClock, Check, ExternalLink, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
@@ -11,6 +11,7 @@ import { Rotor } from "@/components/ui/Chargement";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { BadgeManquee, BadgeUrgent, PastilleStatut, PuceOrigine } from "./Marqueurs";
 import { SelecteurStatut } from "./SelecteurStatut";
+import { IconeChamp } from "./IconeChamp";
 import { changerStatut, creerTache, modifierTache, supprimerTache } from "@/lib/domaine/mutations";
 import { estManquee } from "@/lib/domaine/requetes";
 import { depuisChamps, heure, jourLong, jourRelatif, maintenant, plageHoraire, relatif, versChamps, versParis } from "@/lib/domaine/dates";
@@ -26,6 +27,16 @@ import {
   peutSupprimer,
 } from "@/lib/domaine/regles";
 import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
+import {
+  champsDeLOnglet,
+  detailsAEnregistrer,
+  detailsDe,
+  detailsRemplis,
+  detailsVides,
+  type ColonneDetail,
+  type DefinitionChamp,
+  type DetailsSaisis,
+} from "@/lib/domaine/champs";
 import type { Contexte, SaisieTache, Statut, Tache } from "@/lib/domaine/types";
 
 /* ------------------------------------------------------------------ */
@@ -102,9 +113,8 @@ type Valeurs = {
   avecFin: boolean;
   dateFin: string;
   heureFin: string;
-  vehicule: string;
-  client: string;
-  adresse: string;
+  /** Champs propres à l'onglet (véhicule, chauffeur, adresses, observations…). */
+  details: DetailsSaisis;
   statut: Statut;
   urgente: boolean;
   assigneeId: string;
@@ -129,9 +139,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
       avecFin: t.fin !== null,
       dateFin: f.date,
       heureFin: f.heure,
-      vehicule: t.vehicule ?? "",
-      client: t.client ?? "",
-      adresse: t.adresse ?? "",
+      details: detailsDe(t),
       statut: t.statut,
       urgente: t.urgente,
       assigneeId: t.assignee_id ?? "",
@@ -152,9 +160,7 @@ function valeursInitiales(ouverture: Ouverture, ctx: Contexte, ongletCourant: st
     avecFin: fin !== null,
     dateFin: finParDefaut.toFormat("yyyy-LL-dd"),
     heureFin: finParDefaut.toFormat("HH:mm"),
-    vehicule: "",
-    client: "",
-    adresse: "",
+    details: detailsVides(),
     statut: "a_faire",
     urgente: false,
     // Un employé crée d'abord pour lui-même ; l'encadrement choisit.
@@ -205,6 +211,10 @@ function Formulaire({
     setErreur(null);
     setV((p) => ({ ...p, [cle]: valeur }));
   };
+  const majDetail = (colonne: ColonneDetail, valeur: string) => {
+    setErreur(null);
+    setV((p) => ({ ...p, details: { ...p.details, [colonne]: valeur } }));
+  };
 
   // Onglets proposés : à la création, ceux où je peux créer ; en modification,
   // l'encadrement peut déplacer une tâche vers un autre onglet qu'il encadre.
@@ -254,9 +264,8 @@ function Formulaire({
       titre,
       debut,
       fin,
-      vehicule: v.vehicule.trim() || null,
-      client: v.client.trim() || null,
-      adresse: v.adresse.trim() || null,
+      // Seulement les champs de l'onglet choisi ; les autres sont vidés.
+      ...detailsAEnregistrer(champsDeLOnglet(ctx.onglets.find((o) => o.id === v.ongletId)), v.details),
       statut: v.statut,
       urgente: v.urgente,
       assignee_id: v.assigneeId || null,
@@ -454,15 +463,12 @@ function Formulaire({
           )}
         </Section>
 
-        {/* Détails */}
-        <Section libelle="Détails">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <ChampIcone icone={<Car className="size-4" />} libelle="Véhicule" valeur={v.vehicule} onChange={(x) => maj("vehicule", x)} placeholder="Véhicule (ex. Camion 2)" />
-            <ChampIcone icone={<UserRound className="size-4" />} libelle="Client" valeur={v.client} onChange={(x) => maj("client", x)} placeholder="Client" />
-          </div>
-          <div className="mt-2">
-            <ChampIcone icone={<MapPin className="size-4" />} libelle="Adresse" valeur={v.adresse} onChange={(x) => maj("adresse", x)} placeholder="Adresse" />
-            {v.adresse.trim() && <LienItineraire adresse={v.adresse} className="mt-2" />}
+        {/* Détails : les cases propres à l'onglet choisi */}
+        <Section libelle={`Détails${nomOnglet ? ` · ${nomOnglet}` : ""}`}>
+          <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
+            {champsDeLOnglet(ongletChoisi).map((champ) => (
+              <ChampDetail key={champ.colonne} champ={champ} valeur={v.details[champ.colonne]} onChange={(x) => majDetail(champ.colonne, x)} />
+            ))}
           </div>
         </Section>
 
@@ -533,6 +539,7 @@ function Lecture({
   const [confirme, setConfirme] = useState<string | null>(null);
   const statutModifiable = peutChangerStatut(ctx, tache);
   const ongletTache = ctx.onglets.find((o) => o.id === tache.onglet_id);
+  const details = detailsRemplis(ongletTache, tache);
   const manquee = estManquee(tache);
 
   async function choisir(s: Statut) {
@@ -603,16 +610,14 @@ function Lecture({
           )}
         </Section>
 
-        {(tache.vehicule || tache.client || tache.adresse) && (
+        {details.length > 0 && (
           <Section libelle="Détails">
             <dl className="divide-y divide-white/[0.06] rounded-[18px] border border-white/[0.07] bg-white/[0.02]">
-              {tache.vehicule && <LigneDetail icone={<Car className="size-4" />} libelle="Véhicule" valeur={tache.vehicule} />}
-              {tache.client && <LigneDetail icone={<UserRound className="size-4" />} libelle="Client" valeur={tache.client} />}
-              {tache.adresse && (
-                <LigneDetail icone={<MapPin className="size-4" />} libelle="Adresse" valeur={tache.adresse}>
-                  <LienItineraire adresse={tache.adresse} className="mt-2" />
+              {details.map(({ champ, valeur }) => (
+                <LigneDetail key={champ.colonne} icone={<IconeChamp nom={champ.icone} />} libelle={champ.libelle} valeur={valeur} long={champ.nature === "long"}>
+                  {champ.nature === "adresse" && <LienItineraire adresse={valeur} className="mt-2" />}
                 </LigneDetail>
-              )}
+              ))}
             </dl>
           </Section>
         )}
@@ -652,24 +657,34 @@ function Section({ libelle, icone, children }: { libelle: string; icone?: React.
   );
 }
 
-function ChampIcone({
-  icone,
-  libelle,
-  valeur,
-  onChange,
-  placeholder,
-}: {
-  icone: React.ReactNode;
-  libelle: string;
-  valeur: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-}) {
+/**
+ * Une case « détail » du formulaire, avec son libellé visible (chaque onglet a
+ * ses propres cases). Les adresses prennent toute la largeur et proposent
+ * l'itinéraire ; les observations sont une grande zone de texte.
+ */
+function ChampDetail({ champ, valeur, onChange }: { champ: DefinitionChamp; valeur: string; onChange: (v: string) => void }) {
+  const large = champ.nature !== "texte";
   return (
-    <label className="relative block">
-      <span className="sr-only">{libelle}</span>
-      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-cendre">{icone}</span>
-      <input value={valeur} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={300} className="champ pl-11" />
+    <label className={clsx("block", large && "sm:col-span-2")}>
+      <span className="mb-1.5 block text-[0.72rem] font-medium text-cendre">{champ.libelle}</span>
+      {champ.nature === "long" ? (
+        <textarea
+          value={valeur}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={champ.exemple}
+          maxLength={champ.longueurMax}
+          rows={5}
+          className="champ min-h-32 resize-y py-3 leading-relaxed"
+        />
+      ) : (
+        <span className="relative block">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-cendre">
+            <IconeChamp nom={champ.icone} />
+          </span>
+          <input value={valeur} onChange={(e) => onChange(e.target.value)} placeholder={champ.exemple} maxLength={champ.longueurMax} className="champ pl-11" />
+        </span>
+      )}
+      {champ.nature === "adresse" && valeur.trim() && <LienItineraire adresse={valeur} className="mt-2" />}
     </label>
   );
 }
@@ -706,13 +721,25 @@ function PastillePersonne({
   );
 }
 
-function LigneDetail({ icone, libelle, valeur, children }: { icone: React.ReactNode; libelle: string; valeur: string; children?: React.ReactNode }) {
+function LigneDetail({
+  icone,
+  libelle,
+  valeur,
+  long = false,
+  children,
+}: {
+  icone: React.ReactNode;
+  libelle: string;
+  valeur: string;
+  long?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="flex gap-3 px-4 py-3">
       <span className="mt-0.5 text-cendre">{icone}</span>
       <div className="min-w-0 flex-1">
         <dt className="text-xs text-cendre">{libelle}</dt>
-        <dd className="break-words text-[0.95rem]">{valeur}</dd>
+        <dd className={clsx("break-words text-[0.95rem]", long && "whitespace-pre-line leading-relaxed")}>{valeur}</dd>
         {children}
       </div>
     </div>

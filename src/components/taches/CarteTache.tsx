@@ -2,19 +2,21 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Check, MapPin, Play, Truck } from "lucide-react";
+import { Check, Play } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
 import { BadgeManquee, BadgeUrgent, PastilleStatut } from "./Marqueurs";
 import { useEditeurTache } from "./EditeurTache";
+import { IconeChamp } from "./IconeChamp";
 import { changerStatut } from "@/lib/domaine/mutations";
 import { estManquee } from "@/lib/domaine/requetes";
 import { heure, jourRelatif, plageHoraire } from "@/lib/domaine/dates";
 import { libelleStatut, nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
 import { peutChangerStatut } from "@/lib/domaine/regles";
 import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
+import { detailsRemplis } from "@/lib/domaine/champs";
 import type { Statut, Tache } from "@/lib/domaine/types";
 
 /**
@@ -44,6 +46,10 @@ export function CarteTache({
   const manquee = estManquee(t);
   const modifiable = peutChangerStatut(ctx, t);
   const ongletTache = ctx.onglets.find((o) => o.id === t.onglet_id);
+  // Champs propres à l'onglet de la tâche ; les observations ont leur propre ligne.
+  const remplis = detailsRemplis(ongletTache ?? t.onglet, t);
+  const details = remplis.filter((d) => d.champ.nature !== "long");
+  const observations = remplis.find((d) => d.champ.nature === "long")?.valeur;
   const origine = ORIGINES[t.origine];
 
   async function choisir(s: Statut, e: React.MouseEvent) {
@@ -125,22 +131,20 @@ export function CarteTache({
           {t.titre}
         </h3>
 
-        {(t.client || t.vehicule || t.adresse) && (
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.82rem] text-cendre">
-            {t.client && <span>{t.client}</span>}
-            {t.vehicule && (
-              <span className="inline-flex items-center gap-1">
-                <Truck className="size-3.5" />
-                {t.vehicule}
-              </span>
+        {(details.length > 0 || observations) && (
+          <div className="mt-1.5 space-y-1">
+            {details.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.82rem] text-cendre">
+                {details.map(({ champ, valeur }) => (
+                  <span key={champ.colonne} title={champ.libelle} className="inline-flex min-w-0 max-w-full items-center gap-1">
+                    <IconeChamp nom={champ.icone} className="size-3.5 shrink-0" />
+                    <span className="truncate">{valeur}</span>
+                  </span>
+                ))}
+              </p>
             )}
-            {t.adresse && (
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <MapPin className="size-3.5 shrink-0" />
-                <span className="truncate">{t.adresse}</span>
-              </span>
-            )}
-          </p>
+            {observations && <p className="line-clamp-2 whitespace-pre-line text-[0.8rem] italic text-cendre/90">{observations}</p>}
+          </div>
         )}
 
         {modifiable && !close ? (

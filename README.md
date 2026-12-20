@@ -13,7 +13,16 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 - **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
 - **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
 - **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger** ; chaque tâche indique sa catégorie.
-- **Tâches** : titre, début, fin, véhicule, client, adresse (avec lien itinéraire), statut, badge **URGENT**, personne assignée. La couleur indique l'origine :
+- **Tâches** : titre, début, fin, statut, badge **URGENT**, personne assignée, plus des **cases propres à chaque onglet** (les adresses ont un lien itinéraire) :
+
+  | Onglet | Cases à remplir |
+  | --- | --- |
+  | Rack | véhicule, client, adresse, chef d'équipe |
+  | Transport · Poids léger | véhicule, nom du chauffeur, code tournée, observations |
+  | Transport · Poids lourd | véhicule (immatriculation), client, adresse, adresse de chargement, adresse de livraison, observations |
+  | TP | comme Poids lourd |
+
+  La couleur indique l'origine :
   - ◆ violet : créée par l'encadrement ;
   - ◆ ambre : créée par un employé.
 - **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
@@ -148,7 +157,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 112 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 131 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -167,7 +176,7 @@ Ils vérifient notamment :
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien.
 
-**Tests de l'application** : 64 tests Vitest.
+**Tests de l'application** : 74 tests Vitest.
 
 ```bash
 npm test
@@ -265,6 +274,14 @@ Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifi
    ```
 
 4. Dans **Équipe**, donner un rôle aux personnes concernées. Un nouveau sous-onglet n'est visible que de l'admin tant que personne n'y a de rôle.
+
+Par défaut, un nouvel onglet propose les cases véhicule, client et adresse. Pour lui donner les siennes, ajouter une ligne dans la même migration, par exemple :
+
+   ```sql
+   update public.onglets set champs = '{vehicule,client,observations}' where slug = 'location';
+   ```
+
+   Cases disponibles : `vehicule` (ou `immatriculation`, même case présentée comme une plaque), `client`, `adresse`, `chauffeur`, `code_tournee`, `chef_equipe`, `adresse_chargement`, `adresse_livraison`, `observations`.
 
 Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Un sous-onglet apparaît dans le filtre de son onglet et dans le détail de sa colonne Équipe. Les règles d'accès s'appliquent automatiquement.
 
@@ -373,7 +390,7 @@ supabase/
     …_regles_rls.sql             TOUTES les règles d'accès
     …_onglets_initiaux.sql       les premiers onglets
     …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
-  tests/                      les 112 tests pgTAP des règles d'accès
+  tests/                      les 131 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin

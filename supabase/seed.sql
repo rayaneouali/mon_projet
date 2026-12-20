@@ -172,3 +172,42 @@ from (values
    null, 'Conseil départemental 94', null,
    'a_faire', true, null, 'patron@agenda.test')
 ) as t(onglet, titre, debut, fin, vehicule, client, adresse, statut, urgente, assignee, createur);
+
+-- -----------------------------------------------------------------------------
+-- Champs propres à chaque onglet (migration « champs par onglet »).
+-- Certaines tâches restent volontairement incomplètes.
+-- -----------------------------------------------------------------------------
+-- Poids léger : véhicule, chauffeur, code tournée, observations.
+update public.taches t
+set chauffeur = v.chauffeur, code_tournee = v.code, observations = v.obs, client = null, adresse = null
+from (values
+  ('Enlèvement retour client', 'Nadia Haddad', 'VL-IVR-02', 'Mobilier Durand, 12 avenue Jean Jaurès à Ivry. Retour de 3 colis : faire signer le bon de reprise.'),
+  ('Tournée Rungis', 'Nadia Haddad', 'VL-RUN-01', 'Fourgon frigorifique : vérifier la température avant le départ (entre 2 et 4 °C).'),
+  ('Récupérer les bons signés chez le client', 'Nadia Haddad', null, 'Chez Mobilier Durand.'),
+  ('Déménagement bureaux Créteil', 'Nadia Haddad', 'VL-CRE-07', 'Cabinet Morel. Accès par le parking souterrain, badge à demander à l''accueil.'),
+  ('Navette aéroport annulée', null, 'VL-ORY-03', 'Annulée par le client la veille.')
+) as v(titre, chauffeur, code, obs)
+where t.titre = v.titre and t.onglet_id = (select id from public.onglets where slug = 'poids-leger');
+
+-- Rack : véhicule, client, adresse, chef d'équipe.
+update public.taches t
+set chef_equipe = v.chef
+from (values
+  ('Installation rayonnage entrepôt', 'Thomas Petit'),
+  ('Démontage des racks', 'Thomas Petit'),
+  ('Prise de cotes magasin', 'Thomas Petit')
+) as v(titre, chef)
+where t.titre = v.titre and t.onglet_id = (select id from public.onglets where slug = 'rack');
+
+-- Poids lourd et TP : immatriculation, client, adresse, adresses de chargement et de livraison, observations.
+update public.taches t
+set adresse_chargement = v.chargement, adresse_livraison = v.livraison, observations = v.obs
+from (values
+  ('Livraison palettes entrepôt Bonneuil', 'Entrepôt, quai 2, Valenton', 'Rue de l''Échat, 94380 Bonneuil-sur-Marne', '24 palettes filmées. Prévenir le magasin 30 min avant.'),
+  ('Livraison urgente pièces détachées', 'Pièces Pro, Rungis', '8 rue des Artisans, 94000 Créteil', 'À livrer avant midi : appeler le garage en arrivant.'),
+  ('Livraison longue distance Lyon', 'Entrepôt, Valenton', 'ZI Mi-Plaine, 69800 Saint-Priest', 'Pause obligatoire à Mâcon. Retour à vide le lendemain.'),
+  ('Livraison magasin Thiais', 'Entrepôt, Valenton', 'Centre commercial Belle Épine, 94320 Thiais', null),
+  ('Location mini-pelle', 'Kiloutou Créteil', 'Chantier avenue de Villeneuve-Saint-Georges, 94600 Choisy-le-Roi', 'Prévoir le porte-engin.'),
+  ('Visite de chantier VRD', null, null, 'Apporter les plans et le métré.')
+) as v(titre, chargement, livraison, obs)
+where t.titre = v.titre and t.onglet_id in (select id from public.onglets where slug in ('poids-lourd', 'tp'));
