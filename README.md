@@ -29,7 +29,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
   - ◆ ambre : créée par un employé.
 - **Une tâche sur plusieurs jours et plusieurs secteurs** : à la création, « Aussi dans d'autres secteurs » et « Ajouter un autre jour » créent d'un coup une occurrence par jour et par secteur (par exemple 2 jours × Rack + Poids lourd = 4 occurrences), liées entre elles (icône 🔗). Chaque occurrence a son propre statut et sa propre personne assignée ; la fiche liste les autres occurrences, et la suppression propose de tout supprimer.
 - **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
-- **Équipe** (admin) : inviter **par email ou par SMS** (la personne reçoit un lien pour choisir son mot de passe, puis se connecte avec son numéro de portable, sans adresse email), renvoyer un lien par SMS (mot de passe oublié), changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
+- **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone.
 
 Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
@@ -161,7 +161,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 176 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 173 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -179,10 +179,9 @@ Ils vérifient notamment :
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
 - un compte désactivé ou un visiteur non connecté ne voit rien ;
-- une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié ;
-- un numéro de portable n'appartient qu'à un seul compte, et la recherche « numéro → compte » de la connexion est réservée au serveur.
+- une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié.
 
-**Tests de l'application** : 136 tests Vitest.
+**Tests de l'application** : 112 tests Vitest.
 
 ```bash
 npm test
@@ -190,8 +189,8 @@ npm test
 
 Ils vérifient que :
 
-- chaque action de l'espace Équipe (invitation par SMS comprise) est refusée à un non-admin, avant tout appel à la clé secrète et sans envoyer de SMS ;
-- la clé secrète n'apparaît que dans un seul fichier, réservé au serveur ; de même pour les clés OVH (SMS) ;
+- chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète ;
+- la clé secrète n'apparaît que dans un seul fichier, réservé au serveur ;
 - aucun composant du navigateur n'importe ce fichier.
 
 **Qualité du code** : les trois commandes suivantes doivent passer sans erreur.
@@ -398,8 +397,8 @@ supabase/
     …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
     …_secteur_commercial.sql     l'onglet Commercial et ses cases (lieu, nom du commercial)
     …_taches_liees.sql           une tâche sur plusieurs jours / secteurs (groupe_id)
-    …_comptes_telephone.sql      comptes invités par SMS : numéro unique, connexion par numéro
-  tests/                      les 176 tests pgTAP des règles d'accès
+    …_comptes_telephone.sql      (annulée par …_retrait_comptes_telephone.sql : plus d'invitation ni de connexion par SMS)
+  tests/                      les 173 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
@@ -412,7 +411,6 @@ src/
     navigateur.ts, serveur.ts    clients avec la session de la personne (soumis à la RLS)
     admin.ts                     client à clé secrète — serveur uniquement
   lib/admin/                  espace Équipe : garde, actions serveur, validation
-  lib/sms/                    envoi des SMS par OVHcloud (rappels, liens d'invitation) — serveur uniquement
   lib/domaine/                règles métier, requêtes, dates (Europe/Paris)
 ```
 

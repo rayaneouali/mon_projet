@@ -1,6 +1,5 @@
 -- =============================================================================
--- TESTS — SECTEUR COMMERCIAL, TÂCHES SUR PLUSIEURS JOURS / SECTEURS,
---         COMPTES INVITÉS PAR SMS
+-- TESTS — SECTEUR COMMERCIAL, TÂCHES SUR PLUSIEURS JOURS / SECTEURS
 -- =============================================================================
 begin;
 \ir outils/jeu_de_test.psql
@@ -99,33 +98,21 @@ select is_empty($$ select 1 from public.taches where groupe_id = 'a1111111-1111-
   'Un employé ne voit pas les occurrences liées qui ne le concernent pas');
 
 -- -----------------------------------------------------------------------------
--- Comptes invités par SMS : connexion par numéro
+-- Connexion par numéro retirée : il ne reste que les rappels SMS
 -- -----------------------------------------------------------------------------
 reset role;
 select set_config('request.jwt.claims', '', true);
 
-insert into public.coordonnees (profil_id, telephone) values
-  (tests.id('emp.t1@rls.test'),   '+33611111111'),
-  (tests.id('inactif@rls.test'),  '+33655555555');
-
-select throws_ok(
-  $$ insert into public.coordonnees (profil_id, telephone) values (tests.id('emp.t2@rls.test'), '+33611111111') $$,
-  '23505', null,
-  'Un numéro ne peut appartenir qu''à une seule personne'
+select hasnt_function('public', 'email_du_telephone', array['text'],
+  'Plus de recherche « numéro → compte » (connexion par numéro retirée)');
+select hasnt_index('public', 'coordonnees', 'coordonnees_telephone_unique',
+  'Plus d''index d''unicité sur le numéro');
+select lives_ok(
+  $$ insert into public.coordonnees (profil_id, telephone) values
+       (tests.id('emp.t1@rls.test'), '+33611111111'),
+       (tests.id('emp.t2@rls.test'), '+33611111111') $$,
+  'Deux personnes peuvent partager un même portable (rappels SMS)'
 );
-select is(public.email_du_telephone('+33611111111'), 'emp.t1@rls.test',
-  'Le serveur retrouve le compte d''un numéro');
-select is(public.email_du_telephone('+33655555555'), null,
-  'Un compte désactivé ne peut pas se connecter par son numéro');
-select is(public.email_du_telephone('+33699999999'), null,
-  'Numéro inconnu : rien');
-
-select tests.se_connecter('emp.t2@rls.test');
-select throws_ok($$ select public.email_du_telephone('+33611111111') $$, '42501', null,
-  'Impossible de retrouver le compte d''un numéro depuis l''application');
-select tests.anonyme();
-select throws_ok($$ select public.email_du_telephone('+33611111111') $$, '42501', null,
-  'Ni sans être connecté');
 
 select * from finish();
 rollback;

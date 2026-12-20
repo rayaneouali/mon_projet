@@ -11,10 +11,10 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Dépôt | `rayaneouali/mon_projet`, branche **`claude/great-mayer-pauahs`** (la branche `main` ne contient que le commit initial) |
 | Application | Agenda d'équipe multisecteur : un onglet par activité (Rack ; Transport avec ses sous-onglets Poids lourd et Poids léger ; TP ; Commercial), calendrier par onglet, vue combinée de Transport, espace admin « Équipe » |
 | Front + serveur | Next.js **16.5.1** (App Router, rendu à la demande), React 19.3, TypeScript |
-| Données + comptes | Supabase : Postgres, Auth (email ou numéro de portable + mot de passe, invitations par email ou SMS), Realtime, règles **RLS** |
+| Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 176 tests pgTAP (règles d'accès), 136 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 173 tests pgTAP (règles d'accès), 112 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -32,9 +32,9 @@ Navigateur ──HTTPS──▶ Next.js (Node, port 3000 par défaut)
 ```
 
 - **Le navigateur parle aussi directement à Supabase** (lecture et écriture des tâches, temps réel), avec la clé **publique**. C'est voulu : toute la sécurité est dans la base (RLS + déclencheurs). L'URL Supabase doit donc être joignable publiquement en HTTPS.
-- **La clé secrète** (`SUPABASE_SECRET_KEY`) n'est lue que dans `src/lib/supabase/admin.ts` (marqué `server-only`). Elle sert à : envoyer une invitation (email, ou création du compte et du lien pour une invitation par SMS), bloquer ou débloquer un compte, retrouver le compte d'un numéro à la connexion par numéro. Elle ne doit **jamais** être exposée au navigateur ni préfixée `NEXT_PUBLIC_`.
+- **La clé secrète** (`SUPABASE_SECRET_KEY`) n'est lue que dans `src/lib/supabase/admin.ts` (marqué `server-only`). Elle sert à deux choses : envoyer une invitation, bloquer ou débloquer un compte. Le script des rappels SMS l'utilise aussi (section 7). Elle ne doit **jamais** être exposée au navigateur ni préfixée `NEXT_PUBLIC_`.
 - `src/proxy.ts` (l'équivalent du « middleware » dans Next 16) rafraîchit la session et renvoie vers `/connexion` quand on n'est pas connecté.
-- Aucun stockage de fichiers. Une seule tâche planifiée : les rappels SMS (section 7). Services tiers : Supabase, l'envoi d'emails (SMTP) et OVHcloud SMS (rappels et invitations par SMS).
+- Aucun stockage de fichiers. Une seule tâche planifiée : les rappels SMS (section 7). Services tiers : Supabase, l'envoi d'emails (SMTP) et OVHcloud SMS (rappels uniquement, envoyés par le script, jamais par l'application).
 
 Modèle de données (détail dans `supabase/migrations/`) :
 
@@ -76,11 +76,12 @@ supabase/migrations/20261220100000_champs_par_onglet.sql          cases de tâch
 supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
 supabase/migrations/20261221100000_secteur_commercial.sql         onglet Commercial ; cases « lieu » et « nom du commercial »
 supabase/migrations/20261221110000_taches_liees.sql               une tâche sur plusieurs jours / secteurs : colonne groupe_id
-supabase/migrations/20261221120000_comptes_telephone.sql          comptes invités par SMS : numéro unique, fonction email_du_telephone (serveur seul)
+supabase/migrations/20261221120000_comptes_telephone.sql          comptes invités par SMS (fonctionnalité retirée ensuite)
+supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la connexion par numéro et l'unicité du numéro
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 10 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 11 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -89,7 +90,7 @@ supabase/migrations/20261221120000_comptes_telephone.sql          comptes invit�
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 176 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 173 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 
@@ -165,17 +166,6 @@ Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'
 4. Laisser d'abord `SMS_MODE=journal` et lire les journaux, puis passer à `envoi`.
 5. Test réel : saisir son numéro dans « Mon profil », créer une tâche urgente qui commence dans moins de 24 h et se l'assigner : le SMS part à la minute suivante.
 
-### Invitations par SMS (l'application elle-même envoie des SMS)
-
-Dans **Équipe → Inviter une personne → Par SMS**, l'admin saisit le numéro, le nom et les accès :
-
-- le compte est créé **sans adresse email réelle** : Supabase en exige une, l'appli fabrique une adresse technique `tel-<aléatoire>@comptes.teamlink.invalid` (elle ne contient **pas** le numéro, car le profil est lisible par les collègues ; le domaine `.invalid` ne reçoit jamais de mail). Elle n'est affichée nulle part ;
-- un SMS (2 SMS concaténés) part avec un lien valable 24 h : « TEAMLINK : Bonjour Lina, votre acces est pret. Choisissez votre mot de passe (lien valable 24 h) : https://teamlink.gleamly.fr/auth/confirmer?… » ;
-- la personne se connecte ensuite avec **son numéro de portable** et son mot de passe (même champ que l'email sur la page de connexion) ;
-- mot de passe oublié : l'admin clique « Lien par SMS » sur sa fiche dans Équipe (pas de demande publique par SMS, pour éviter qu'un inconnu fasse envoyer des SMS payants).
-
-Ces SMS partent depuis l'**application** (actions serveur), pas depuis le script des rappels : le service systemd de l'appli doit donc lire **le même fichier d'environnement SMS** (`EnvironmentFile=/etc/teamlink/sms.env` dans l'unité de l'appli, en plus de son fichier habituel), puis redémarrer l'appli. Sans `SMS_MODE=envoi`, le compte est créé et le SMS est seulement écrit dans les journaux de l'appli (`journalctl`), avec le lien : l'admin voit « SMS simulé ».
-
 ---
 
 ## 8. Serveur partagé : protéger la clé secrète
@@ -199,7 +189,6 @@ D'autres personnes ont accès au VPS. Avec Supabase Cloud, les données ne sont 
 4. Une tâche créée dans un navigateur apparaît sans recharger dans un autre (temps réel).
 5. Dans les outils du navigateur, aucune requête ni aucun fichier JavaScript ne contient la clé secrète (`sb_secret_…`).
 6. Un compte désactivé dans **Équipe** ne peut plus se connecter.
-7. Invitation **par SMS** vers son propre portable : le SMS arrive, le lien ouvre « Bienvenue, … » sur le bon domaine ; après le choix du mot de passe, la connexion avec le numéro fonctionne.
 
 ---
 

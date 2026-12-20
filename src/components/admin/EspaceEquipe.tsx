@@ -2,12 +2,11 @@
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { clsx } from "clsx";
-import { MessageSquareOff, MessageSquareText, Pencil, Search, Send, ShieldCheck, Smartphone, UserCheck, UserPlus, UserX } from "lucide-react";
+import { MessageSquareOff, Pencil, Search, Send, ShieldCheck, Smartphone, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useNotifications } from "@/components/fournisseurs/Notifications";
 import { Avatar } from "@/components/ui/Avatar";
 import { Rotor } from "@/components/ui/Chargement";
-import { changerActivation, changerRole, changerTelephone, envoyerLienSms, renvoyerInvitation, type ResultatAdmin } from "@/lib/admin/actions";
-import { estCompteTelephone } from "@/lib/domaine/comptes";
+import { changerActivation, changerRole, changerTelephone, renvoyerInvitation, type ResultatAdmin } from "@/lib/admin/actions";
 import type { Equipe, Membre } from "@/lib/admin/equipe";
 import { versParis } from "@/lib/domaine/dates";
 import { nomAffiche } from "@/lib/domaine/libelles";
@@ -92,10 +91,7 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
     executer(`${m.id}:actif`, { type: "actif", profilId: m.id, actif }, () => changerActivation(m.id, actif));
   };
 
-  // Compte invité par SMS : le lien repart par SMS ; sinon, l'email d'invitation.
-  const renvoyer = (m: Membre) =>
-    executer(`${m.id}:invitation`, null, () => (estCompteTelephone(m.email) ? envoyerLienSms(m.id) : renvoyerInvitation(m.id)));
-  const lienSms = (m: Membre) => executer(`${m.id}:invitation`, null, () => envoyerLienSms(m.id));
+  const renvoyer = (m: Membre) => executer(`${m.id}:invitation`, null, () => renvoyerInvitation(m.id));
 
   const telephone = (m: Membre, saisie: string) =>
     executer(`${m.id}:telephone`, { type: "telephone", profilId: m.id, telephone: saisie.trim() ? normaliserTelephone(saisie) : null }, () =>
@@ -213,7 +209,6 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
                 annulerConfirmation={() => setConfirmation(null)}
                 activation={activation}
                 renvoyer={renvoyer}
-                lienSms={lienSms}
               />
             </div>
           ))}
@@ -258,7 +253,6 @@ export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
                 annulerConfirmation={() => setConfirmation(null)}
                 activation={activation}
                 renvoyer={renvoyer}
-                lienSms={lienSms}
                 aGauche
               />
             </div>
@@ -291,7 +285,7 @@ function Identite({ m, moi, onTelephone, enCours }: { m: Membre; moi: boolean; o
           {m.actif && m.en_attente && <Etiquette className="border border-safran/50 text-safran">Invitation en attente</Etiquette>}
         </div>
         <p className="truncate text-xs text-cendre">
-          {estCompteTelephone(m.email) ? "Connexion par SMS" : m.email}
+          {m.email}
           {m.derniere_connexion
             ? ` · vu le ${versParis(m.derniere_connexion).toFormat("d LLL")}`
             : m.invite_le
@@ -389,7 +383,6 @@ function ActionsCompte({
   annulerConfirmation,
   activation,
   renvoyer,
-  lienSms,
   aGauche,
 }: {
   m: Membre;
@@ -400,7 +393,6 @@ function ActionsCompte({
   annulerConfirmation: () => void;
   activation: (m: Membre, actif: boolean) => void;
   renvoyer: (m: Membre) => void;
-  lienSms?: (m: Membre) => void;
   aGauche?: boolean;
 }) {
   if (moi) return <span className={clsx("block text-xs text-[#5f5f66]", !aGauche && "text-right")}>—</span>;
@@ -424,27 +416,9 @@ function ActionsCompte({
     <div className={clsx("flex flex-wrap items-center gap-1", !aGauche && "justify-end")}>
       {occupe && <Rotor className="mr-1 size-3.5 text-cendre" />}
       {m.actif && m.en_attente && (
-        <button
-          type="button"
-          disabled={occupe}
-          onClick={() => renvoyer(m)}
-          className="bouton-fantome min-h-9 px-3 text-xs"
-          title={estCompteTelephone(m.email) ? "Renvoyer le lien par SMS" : "Renvoyer l'email d'invitation"}
-        >
+        <button type="button" disabled={occupe} onClick={() => renvoyer(m)} className="bouton-fantome min-h-9 px-3 text-xs" title="Renvoyer l'email d'invitation">
           <Send className="size-3.5" />
           Renvoyer
-        </button>
-      )}
-      {m.actif && !m.en_attente && m.telephone && lienSms && (
-        <button
-          type="button"
-          disabled={occupe}
-          onClick={() => lienSms(m)}
-          className="bouton-fantome min-h-9 px-3 text-xs"
-          title="Envoyer par SMS un lien pour choisir un nouveau mot de passe (mot de passe oublié)"
-        >
-          <MessageSquareText className="size-3.5" />
-          Lien par SMS
         </button>
       )}
       {m.actif ? (

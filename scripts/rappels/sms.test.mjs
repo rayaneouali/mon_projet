@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { construireMessage, envoyerSmsOvh, masquerNumero, signatureOvh, tientEnUnSms, versAlphabetSms } from "./ovh.mjs";
+import { construireMessage, envoyerSmsOvh, masquerNumero, signatureOvh, tientEnUnSms, versAlphabetSms } from "./sms.mjs";
 
 describe("texte du SMS", () => {
   const maintenant = new Date("2026-12-20T15:00:00+01:00");

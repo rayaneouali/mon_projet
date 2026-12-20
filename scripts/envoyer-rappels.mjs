@@ -18,7 +18,7 @@
  * envoi est noté (noter_rappel) : jamais deux fois le même SMS.
  */
 import { createClient } from "@supabase/supabase-js";
-import { chargerEnvLocal, construireMessage, envoyerSmsOvh, masquerNumero } from "../src/lib/sms/ovh.mjs";
+import { chargerEnvLocal, construireMessage, envoyerSmsOvh, masquerNumero } from "./rappels/sms.mjs";
 
 chargerEnvLocal();
 

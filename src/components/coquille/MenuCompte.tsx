@@ -6,7 +6,6 @@ import { LogOut, UserRound } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
 import { Avatar } from "@/components/ui/Avatar";
 import { ROLES, nomAffiche } from "@/lib/domaine/libelles";
-import { emailAffiche } from "@/lib/domaine/comptes";
 import { Credit } from "@/components/marque/RaynStudio";
 import { nomComplet, ongletsFinaux } from "@/lib/domaine/onglets";
 
@@ -53,7 +52,7 @@ export function MenuCompte() {
             <Avatar personne={ctx.moi} taille="lg" />
             <div className="min-w-0">
               <p className="truncate text-[0.95rem] font-normal text-white">{nomAffiche(ctx.moi)}</p>
-              <p className="truncate text-xs text-cendre">{emailAffiche(ctx.moi.email) || "Connexion par numéro de portable"}</p>
+              <p className="truncate text-xs text-cendre">{ctx.moi.email}</p>
             </div>
           </div>
           <div className="mx-1 mb-2 space-y-1 rounded-2xl bg-white/[0.03] p-3">

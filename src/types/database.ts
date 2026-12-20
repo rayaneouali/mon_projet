@@ -167,10 +167,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "email_du_telephone":
-{ Args: { "p_telephone": string }; Returns: string
-                           },
-"noter_rappel":
+            "noter_rappel":
 { Args: { "p_debut": string,"p_detail"?: string,"p_profil": string,"p_rappel": Database["public"]['Enums']["rappel_sms"],"p_reussi": boolean,"p_tache": string }; Returns: undefined
                            },
 "rappels_a_envoyer":
