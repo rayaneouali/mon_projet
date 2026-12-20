@@ -20,7 +20,8 @@ import { messageLien } from "@/lib/sms/ovh.mjs";
  * ne permet pas : inviter par email, activer / désactiver un compte.
  */
 
-export type ResultatAdmin = { ok: true; message: string } | { ok: false; erreur: string };
+/** `attention` : c'est fait, mais il reste quelque chose à faire (message affiché en rouge). */
+export type ResultatAdmin = { ok: true; message: string; attention?: true } | { ok: false; erreur: string };
 
 type Garde = Awaited<ReturnType<typeof exigerAdmin>>;
 
@@ -143,10 +144,14 @@ export async function inviterParTelephone(saisie: { telephone: unknown; nom: unk
     }
 
     revalidatePath("/admin");
+    // Le compte existe désormais : un SMS qui ne part pas n'annule rien. On le dit, et on indique
+    // comment renvoyer le lien plus tard (sinon un nouvel essai répondrait « numéro déjà utilisé »).
+    const plusTard = `Le compte de ${nom} est créé, mais le SMS n'est pas parti`;
+    const aRenvoyer = "Cliquez « Renvoyer » sur sa fiche dans Équipe dès que les SMS fonctionnent.";
     const lien = await lienMotDePasse(email, true);
-    if (!lien) return refus("Compte créé, mais le lien n'a pas pu être préparé. Réessayez avec « Envoyer le lien par SMS ».");
+    if (!lien) return { ok: true, attention: true, message: `${plusTard} (lien impossible à préparer). ${aRenvoyer}` };
     const sms = await envoyerSms(telephone, messageLien({ type: "invitation", lien, nom }));
-    if (!sms.ok) return refus(`Compte créé, mais le SMS n'est pas parti (${sms.detail}). Réessayez avec « Envoyer le lien par SMS ».`);
+    if (!sms.ok) return { ok: true, attention: true, message: `${plusTard} (${sms.detail.replace(/\.\s*$/, "")}). ${aRenvoyer}` };
     return {
       ok: true,
       message: sms.simule

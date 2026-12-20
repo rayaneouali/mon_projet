@@ -23,7 +23,8 @@ export function FournisseurNotifications({ children }: { children: React.ReactNo
     (message, ton = "succes", action) => {
       const id = ++compteur;
       setListe((l) => [...l.slice(-2), { id, ton, message, action }]);
-      window.setTimeout(() => retirer(id), ton === "erreur" ? 6500 : 3800);
+      // Un message long reste le temps d'être lu (environ 60 ms par caractère).
+      window.setTimeout(() => retirer(id), Math.max(ton === "erreur" ? 6500 : 3800, message.length * 60));
     },
     [retirer],
   );

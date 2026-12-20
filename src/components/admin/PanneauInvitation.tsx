@@ -61,7 +61,7 @@ function Formulaire({
       const r = canal === "sms" ? await inviterParTelephone({ telephone, nom, acces }) : await inviter({ email, nom, acces });
       if (!r.ok) return setErreur(r.erreur);
       marquerSale(false);
-      notifier(r.message);
+      notifier(r.message, r.attention ? "erreur" : undefined);
       fermer(true);
     });
   }

@@ -308,6 +308,19 @@ describe("invitation par SMS", () => {
     if (r.ok) expect(r.message).toMatch(/SMS simulé/);
   });
 
+  it("SMS refusé par l'opérateur : le compte reste créé, et le message dit comment renvoyer le lien", async () => {
+    connecter(ADMIN, { est_admin: true, actif: true });
+    vi.mocked(envoyerSms).mockResolvedValue({ ok: false, simule: false, detail: "refusé par OVH." });
+    const r = await inviterParTelephone({ telephone: "0612345678", nom: "Samir", acces: ACCES });
+    expect(r).toEqual({
+      ok: true,
+      attention: true,
+      message: "Le compte de Samir est créé, mais le SMS n'est pas parti (refusé par OVH). Cliquez « Renvoyer » sur sa fiche dans Équipe dès que les SMS fonctionnent.",
+    });
+    expect(journal.some((l) => l.startsWith("auth.deleteUser"))).toBe(false);
+    expect(journal.some((l) => l.startsWith("coordonnees.insert"))).toBe(true);
+  });
+
   it.each([
     ["numéro invalide", { telephone: "12345", nom: "Samir", acces: ACCES }],
     ["nom manquant", { telephone: "0612345678", nom: "  ", acces: ACCES }],
