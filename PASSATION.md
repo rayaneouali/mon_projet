@@ -14,7 +14,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 173 tests pgTAP (règles d'accès), 139 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 187 tests pgTAP (règles d'accès), 154 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -78,10 +78,11 @@ supabase/migrations/20261221100000_secteur_commercial.sql         onglet Commerc
 supabase/migrations/20261221110000_taches_liees.sql               une tâche sur plusieurs jours / secteurs : colonne groupe_id
 supabase/migrations/20261221120000_comptes_telephone.sql          comptes invités par SMS (fonctionnalité retirée ensuite)
 supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la connexion par numéro et l'unicité du numéro
+supabase/migrations/20261222200000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 11 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 12 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -90,7 +91,7 @@ supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la conn
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 173 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 187 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 
@@ -166,6 +167,27 @@ Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'
 3. Un service systemd `oneshot` qui lance `node scripts/envoyer-rappels.mjs` dans le dossier de l'appli, sous son utilisateur, avec les fichiers d'environnement ; et un minuteur toutes les minutes.
 4. Laisser d'abord `SMS_MODE=journal` et lire les journaux, puis passer à `envoi`.
 5. Test réel : saisir son numéro dans « Mon profil », créer une tâche urgente qui commence dans moins de 24 h et se l'assigner : le SMS part à la minute suivante.
+
+### Notifications (gratuites) avant les SMS
+
+Chaque personne peut activer les notifications dans « Mon profil » (bouton « Activer les notifications ») : sur Android, directement depuis Chrome ; sur iPhone, après avoir ajouté l'appli à l'écran d'accueil (exigence d'Apple, iOS 16.4 ou plus). Le script des rappels envoie alors une **notification** (gratuite, via les services d'Apple et de Google) sur chacun de ses appareils, et un **SMS seulement si aucune notification n'est passée** (pas d'appareil, ou abonnement expiré). Les appareils désabonnés sont oubliés automatiquement.
+
+Mise en place, une seule fois :
+
+1. Générer une paire de clés VAPID (dans le dossier de l'appli) : `npx web-push generate-vapid-keys`.
+2. Variables :
+
+| Variable | Où | Rôle |
+| --- | --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | appli **et** minuteur des rappels | clé publique ; elle est intégrée au moment du **build** : la mettre avant `npm run build` |
+| `VAPID_PRIVATE_KEY` | minuteur des rappels **seulement** | clé privée : secrète, jamais dans l'appli ni préfixée `NEXT_PUBLIC_` |
+| `VAPID_SUJET` | minuteur des rappels | un contact pour les services de notification, par exemple `mailto:agenda@gleamly.fr` |
+| `SMS_SECOURS` | minuteur des rappels | `oui` (défaut) : SMS si la notification n'est pas passée ; `non` : plus aucun SMS |
+
+3. Appliquer la migration `20261222200000_notifications_push.sql`, rebuild, redémarrer l'appli.
+4. Vérifier : « Mon profil » → « Activer les notifications » sur un téléphone ; une notification « Notifications activées » apparaît aussitôt. Dans Équipe, la personne porte la mention « Notifications activées ».
+
+Le fichier `public/sw.js` (le service worker qui affiche les notifications) doit être servi tel quel, sans redirection vers la connexion (déjà exclu dans `src/proxy.ts`).
 
 ---
 

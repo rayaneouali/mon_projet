@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "acces_onglets": {
+            "abonnements_push": {
+                  Row: {
+                    "appareil": string | null,"auth": string,"cree_le": string,"endpoint": string,"id": string,"p256dh": string,"profil_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "appareil"?: string | null,"auth": string,"cree_le"?: string,"endpoint": string,"id"?: string,"p256dh": string,"profil_id": string
+                  }
+                  Update: {
+                    "appareil"?: string | null,"auth"?: string,"cree_le"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"profil_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "abonnements_push_profil_id_fkey"
+      columns: ["profil_id"]
+isOneToOne: false
+      referencedRelation: "profils"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"acces_onglets": {
                   Row: {
                     "cree_le": string,"onglet_id": string,"profil_id": string,"role": Database["public"]['Enums']["role_onglet"]
                   }
@@ -167,12 +187,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "noter_rappel":
+            "enregistrer_abonnement_push":
+{ Args: { "p_appareil"?: string,"p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
+                           },
+"noter_rappel":
 { Args: { "p_debut": string,"p_detail"?: string,"p_profil": string,"p_rappel": Database["public"]['Enums']["rappel_sms"],"p_reussi": boolean,"p_tache": string }; Returns: undefined
                            },
 "rappels_a_envoyer":
 { Args: { "p_maintenant"?: string }; Returns: {
-              "debut": string,"onglet": string,"profil_id": string,"rappel": Database["public"]['Enums']["rappel_sms"],"tache_id": string,"telephone": string,"titre": string
+              "debut": string,"notifications": boolean,"onglet": string,"profil_id": string,"rappel": Database["public"]['Enums']["rappel_sms"],"tache_id": string,"telephone": string,"titre": string
             }[]
                            }
           }

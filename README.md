@@ -28,7 +28,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
   - ◆ violet : créée par l'encadrement ;
   - ◆ ambre : créée par un employé.
 - **Une tâche sur plusieurs jours et plusieurs secteurs** : à la création, « Aussi dans d'autres secteurs » et « Ajouter un autre jour » créent d'un coup une occurrence par jour et par secteur (par exemple 2 jours × Rack + Poids lourd = 4 occurrences), liées entre elles (icône 🔗). Chaque occurrence a son propre statut et sa propre personne assignée ; la fiche liste les autres occurrences, et la suppression propose de tout supprimer.
-- **Rappels SMS** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
+- **Rappels** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). D'abord par **notification** (gratuite : bouton « Activer les notifications » dans « Mon profil »), et par **SMS** seulement en secours. Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
 - **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone : une bannière montre comment faire sur iPhone et iPad (Safari ne le propose jamais de lui-même) et donne un bouton « Installer » sur Android ; les emails d'invitation et de mot de passe le rappellent.
 
@@ -161,7 +161,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 173 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 187 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -181,7 +181,7 @@ Ils vérifient notamment :
 - un compte désactivé ou un visiteur non connecté ne voit rien ;
 - une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié.
 
-**Tests de l'application** : 139 tests Vitest.
+**Tests de l'application** : 154 tests Vitest.
 
 ```bash
 npm test
@@ -404,7 +404,7 @@ supabase/
     …_secteur_commercial.sql     l'onglet Commercial et ses cases (lieu, nom du commercial)
     …_taches_liees.sql           une tâche sur plusieurs jours / secteurs (groupe_id)
     …_comptes_telephone.sql      (annulée par …_retrait_comptes_telephone.sql : plus d'invitation ni de connexion par SMS)
-  tests/                      les 173 tests pgTAP des règles d'accès
+  tests/                      les 187 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
