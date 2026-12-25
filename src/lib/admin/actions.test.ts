@@ -20,6 +20,10 @@ import { changerActivation, changerRole, changerTelephone, inviter, renvoyerInvi
 
 const ADMIN = "a0000000-0000-4000-8000-000000000001";
 const AUTRE = "a0000000-0000-4000-8000-000000000003";
+/** Un compte d'une AUTRE entreprise : la base ne le montre pas à cet admin. */
+const AILLEURS = "a0000000-0000-4000-8000-000000000009";
+const ENTREPRISE = "e0000000-0000-4000-8000-000000000001";
+const AUTRE_ENTREPRISE = "e0000000-0000-4000-8000-000000000002";
 const ONGLET = "b0000000-0000-4000-8000-000000000001";
 const TRANSPORT = "b0000000-0000-4000-8000-000000000002";
 const POIDS_LOURD = "b0000000-0000-4000-8000-000000000003";
@@ -36,14 +40,16 @@ const ONGLETS_EN_BASE = [
 type Journal = string[];
 
 /** Requête factice : chaque méthode est enregistrée, l'objet est « attendable ». */
-function requete(journal: Journal, table: string, resultat: () => unknown) {
+function requete(journal: Journal, table: string, resultat: (appels: string[]) => unknown) {
+  const appels: string[] = [];
   const cible: Record<string | symbol, unknown> = {};
   const q: unknown = new Proxy(cible, {
     get(_, prop) {
       if (prop === "then") {
-        return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resultat()).then(ok, ko);
+        return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(resultat(appels)).then(ok, ko);
       }
       return (...args: unknown[]) => {
+        appels.push(`${String(prop)}(${JSON.stringify(args)})`);
         journal.push(`${table}.${String(prop)}(${JSON.stringify(args)})`);
         return q;
       };
@@ -52,21 +58,26 @@ function requete(journal: Journal, table: string, resultat: () => unknown) {
   return q;
 }
 
-/** Client « session » factice : qui est connecté, et son profil. */
-function clientSession(journal: Journal, uid: string | null, profil: { est_admin: boolean; actif: boolean } | null) {
+type Profil = { est_admin: boolean; actif: boolean; entreprise_id?: string | null };
+
+/** Client « session » factice : qui est connecté, et son profil. Comme la base, il ne montre pas les comptes d'ailleurs. */
+function clientSession(journal: Journal, uid: string | null, profil: Profil | null) {
   return {
     auth: { getClaims: async () => ({ data: uid ? { claims: { sub: uid } } : null, error: null }) },
     from: (table: string) =>
-      requete(journal, table, () => {
-        if (table === "profils") return { data: profil && uid ? { id: uid, ...profil } : null, error: null };
+      requete(journal, table, (appels) => {
+        if (table === "profils") {
+          if (appels.includes(`eq(["id","${AILLEURS}"])`)) return { data: null, error: null };
+          return { data: profil && uid ? { id: uid, entreprise_id: ENTREPRISE, ...profil } : null, error: null };
+        }
         if (table === "onglets") return { data: ONGLETS_EN_BASE, error: null };
         return { data: null, error: null };
       }),
   };
 }
 
-/** Client « super-pouvoirs » factice. */
-function clientAdmin(journal: Journal) {
+/** Client « super-pouvoirs » factice. `existant` : le compte déjà en base pour l'adresse invitée. */
+function clientAdmin(journal: Journal, existant: { entreprise_id: string | null } | null = null) {
   return {
     auth: {
       admin: {
@@ -81,13 +92,17 @@ function clientAdmin(journal: Journal) {
         }),
       },
     },
-    from: (table: string) => requete(journal, `admin:${table}`, () => ({ data: { email: "x@agenda.test" }, error: null })),
+    from: (table: string) =>
+      requete(journal, `admin:${table}`, (appels) => {
+        if (appels.some((a) => a.startsWith('eq(["email"'))) return { data: existant, error: null };
+        return { data: { email: "x@agenda.test", entreprise_id: ENTREPRISE }, error: null };
+      }),
   };
 }
 
 let journal: Journal;
 
-function connecter(uid: string | null, profil: { est_admin: boolean; actif: boolean } | null) {
+function connecter(uid: string | null, profil: Profil | null) {
   vi.mocked(supabaseServeur).mockResolvedValue(clientSession(journal, uid, profil) as never);
   vi.mocked(supabaseAdmin).mockReturnValue(clientAdmin(journal) as never);
 }
@@ -114,6 +129,7 @@ describe("seul l'admin accède aux fonctions admin", () => {
     { cas: "employé", uid: AUTRE, profil: { est_admin: false, actif: true }, message: /réservée à l'administrateur/ },
     { cas: "responsable", uid: AUTRE, profil: { est_admin: false, actif: true }, message: /réservée à l'administrateur/ },
     { cas: "admin désactivé", uid: ADMIN, profil: { est_admin: true, actif: false }, message: /réservée à l'administrateur/ },
+    { cas: "admin sans entreprise", uid: ADMIN, profil: { est_admin: true, actif: true, entreprise_id: null }, message: /réservée à l'administrateur/ },
     { cas: "profil invisible (compte désactivé)", uid: AUTRE, profil: null, message: /réservée à l'administrateur/ },
   ];
 
@@ -230,5 +246,38 @@ describe("garde-fous côté admin", () => {
     expect(r.ok).toBe(true);
     expect(journal).toContain(`admin:profils.update([{"actif":false}])`);
     expect(journal).toContain(`auth.updateUserById(${AUTRE}, {"ban_duration":"876000h"})`);
+  });
+});
+
+describe("l'admin d'une entreprise n'agit jamais sur une autre", () => {
+  beforeEach(() => connecter(ADMIN, { est_admin: true, actif: true }));
+
+  it.each([
+    ["désactiver", () => changerActivation(AILLEURS, false)],
+    ["réactiver", () => changerActivation(AILLEURS, true)],
+    ["renvoyer l'invitation", () => renvoyerInvitation(AILLEURS)],
+  ])("%s un compte d'une autre entreprise : refusé sans toucher à la clé secrète", async (_, action) => {
+    expect(await action()).toEqual({ ok: false, erreur: "Personne inconnue." });
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it("la désactivation est aussi limitée à l'entreprise dans la requête elle-même", async () => {
+    await changerActivation(AUTRE, false);
+    expect(journal).toContain(`admin:profils.eq(["entreprise_id","${ENTREPRISE}"])`);
+  });
+
+  it("une adresse déjà utilisée ailleurs est refusée, sans renvoyer d'invitation", async () => {
+    vi.mocked(supabaseAdmin).mockReturnValue(clientAdmin(journal, { entreprise_id: AUTRE_ENTREPRISE }) as never);
+    const r = await inviter({ email: "a@b.fr", nom: "", acces: [{ ongletId: ONGLET, role: "employe" }] });
+    expect(r).toEqual({ ok: false, erreur: "Un compte existe déjà avec cette adresse email." });
+    expect(journal.filter((l) => /^auth\.|\.(insert|update)/.test(l))).toEqual([]);
+  });
+
+  it("un compte invité est rattaché à l'entreprise de l'admin, avant de recevoir ses accès", async () => {
+    await inviter({ email: "a@b.fr", nom: "", acces: [{ ongletId: ONGLET, role: "employe" }] });
+    const rattachement = journal.indexOf(`admin:profils.update([{"entreprise_id":"${ENTREPRISE}"}])`);
+    const acces = journal.findIndex((l) => l.startsWith("acces_onglets.insert"));
+    expect(rattachement).toBeGreaterThan(-1);
+    expect(acces).toBeGreaterThan(rattachement);
   });
 });

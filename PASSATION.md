@@ -79,10 +79,11 @@ supabase/migrations/20261221110000_taches_liees.sql               une tâche sur
 supabase/migrations/20261221120000_comptes_telephone.sql          comptes invités par SMS (fonctionnalité retirée ensuite)
 supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la connexion par numéro et l'unicité du numéro
 supabase/migrations/20261222200000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
+supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 12 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 13 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 

@@ -4,7 +4,7 @@ import { ongletParDefaut, ongletsCreables, peutCreerDans } from "./regles";
 import type { Contexte, Onglet } from "./types";
 
 function onglet(id: string, nom: string, ordre: number, parent_id: string | null = null): Onglet {
-  return { id, slug: id, nom, ordre, parent_id, cree_le: "", champs: ["vehicule", "client", "adresse"] };
+  return { id, slug: id, nom, ordre, parent_id, entreprise_id: "e", cree_le: "", champs: ["vehicule", "client", "adresse"] };
 }
 
 // Ordre reçu de la base : « order by ordre, nom » (parents et enfants mélangés).

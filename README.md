@@ -161,7 +161,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 187 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 349 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -178,10 +178,11 @@ Ils vérifient notamment :
 - un employé ne peut **ni changer son rôle, ni s'ajouter à un onglet**, ni se déclarer admin ;
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
+- **deux entreprises ne se mélangent jamais** : ni lecture, ni écriture, ni lien de l'une vers l'autre, même pour un admin ;
 - un compte désactivé ou un visiteur non connecté ne voit rien ;
 - une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié.
 
-**Tests de l'application** : 154 tests Vitest.
+**Tests de l'application** : 167 tests Vitest.
 
 ```bash
 npm test
@@ -291,6 +292,40 @@ Par défaut, un nouvel onglet propose les cases véhicule, client et adresse. Po
 Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Un sous-onglet apparaît dans le filtre de son onglet et dans le détail de sa colonne Équipe. Les règles d'accès s'appliquent automatiquement.
 
 **Découper un onglet qui contient déjà des tâches** (par exemple donner des sous-onglets à Rack) : son **premier** sous-onglet reprend automatiquement toutes ses tâches et tous ses accès, avec les mêmes rôles. On ajoute ensuite les autres sous-onglets, puis on règle les rôles dans Équipe.
+
+---
+
+## Plusieurs entreprises
+
+Une installation peut servir plusieurs entreprises, chacune avec son admin, ses comptes et ses onglets. Aucune ne voit que les autres existent. Tout se gère sur le serveur, jamais depuis l'application :
+
+```bash
+npm run entreprises -- liste
+```
+
+```bash
+npm run entreprises -- creer "Dupont SARL" --sections-de "TEAMLINK"
+```
+
+```bash
+npm run creer-admin -- patron@dupont.fr "Prénom Nom" --entreprise "Dupont SARL"
+```
+
+Couper une entreprise (ses comptes ne voient plus rien, ses données restent), puis la rétablir :
+
+```bash
+npm run entreprises -- couper "Dupont SARL"
+```
+
+```bash
+npm run entreprises -- retablir "Dupont SARL"
+```
+
+- Une adresse email appartient à une seule entreprise, et un compte n'en change jamais.
+- Dès qu'il y a plusieurs entreprises, ajouter un onglet demande de préciser `entreprise_id`.
+- **Trois verrous dans la base** : une règle RLS restrictive « entreprise : cloison » sur chaque table, des liens entre tables qui portent l'entreprise des deux côtés, et rien par défaut pour un compte non rattaché.
+- **Nouvelle table** : elle doit avoir sa règle « entreprise : cloison » (`as restrictive`). Le test `09_entreprises` échoue si on l'oublie.
+- **Clé secrète** : elle passe au-dessus des cloisons. Avant de l'utiliser sur un compte, vérifier avec la session de l'admin que ce compte est dans son entreprise (`estDansMonEntreprise`).
 
 ---
 
@@ -404,10 +439,11 @@ supabase/
     …_secteur_commercial.sql     l'onglet Commercial et ses cases (lieu, nom du commercial)
     …_taches_liees.sql           une tâche sur plusieurs jours / secteurs (groupe_id)
     …_comptes_telephone.sql      (annulée par …_retrait_comptes_telephone.sql : plus d'invitation ni de connexion par SMS)
-  tests/                      les 187 tests pgTAP des règles d'accès
+  tests/                      les 349 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
+scripts/entreprises.mjs       créer, couper ou rétablir une entreprise (serveur seulement)
 src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
   app/                        les pages : accueil, onglet/[slug], admin, profil, connexion…

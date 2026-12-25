@@ -45,28 +45,28 @@ isOneToOne: false
                   ]
                 },"acces_onglets": {
                   Row: {
-                    "cree_le": string,"onglet_id": string,"profil_id": string,"role": Database["public"]['Enums']["role_onglet"]
+                    "cree_le": string,"entreprise_id": string,"onglet_id": string,"profil_id": string,"role": Database["public"]['Enums']["role_onglet"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "cree_le"?: string,"onglet_id": string,"profil_id": string,"role"?: Database["public"]['Enums']["role_onglet"]
+                    "cree_le"?: string,"entreprise_id"?: string,"onglet_id": string,"profil_id": string,"role"?: Database["public"]['Enums']["role_onglet"]
                   }
                   Update: {
-                    "cree_le"?: string,"onglet_id"?: string,"profil_id"?: string,"role"?: Database["public"]['Enums']["role_onglet"]
+                    "cree_le"?: string,"entreprise_id"?: string,"onglet_id"?: string,"profil_id"?: string,"role"?: Database["public"]['Enums']["role_onglet"]
                   }
                   Relationships: [
                     {
       foreignKeyName: "acces_onglets_onglet_id_fkey"
-      columns: ["onglet_id"]
+      columns: ["onglet_id","entreprise_id"]
 isOneToOne: false
       referencedRelation: "onglets"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     },{
       foreignKeyName: "acces_onglets_profil_id_fkey"
-      columns: ["profil_id"]
+      columns: ["profil_id","entreprise_id"]
 isOneToOne: false
       referencedRelation: "profils"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     }
                   ]
                 },"coordonnees": {
@@ -89,39 +89,65 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"onglets": {
+                },"entreprises": {
                   Row: {
-                    "champs": (string)[],"cree_le": string,"id": string,"nom": string,"ordre": number,"parent_id": string | null,"slug": string
+                    "actif": boolean,"cree_le": string,"derniere_suppression": string | null,"id": string,"nom": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "champs"?: (string)[],"cree_le"?: string,"id"?: string,"nom": string,"ordre"?: number,"parent_id"?: string | null,"slug": string
+                    "actif"?: boolean,"cree_le"?: string,"derniere_suppression"?: string | null,"id"?: string,"nom": string
                   }
                   Update: {
-                    "champs"?: (string)[],"cree_le"?: string,"id"?: string,"nom"?: string,"ordre"?: number,"parent_id"?: string | null,"slug"?: string
+                    "actif"?: boolean,"cree_le"?: string,"derniere_suppression"?: string | null,"id"?: string,"nom"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"onglets": {
+                  Row: {
+                    "champs": (string)[],"cree_le": string,"entreprise_id": string,"id": string,"nom": string,"ordre": number,"parent_id": string | null,"slug": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "champs"?: (string)[],"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom": string,"ordre"?: number,"parent_id"?: string | null,"slug": string
+                  }
+                  Update: {
+                    "champs"?: (string)[],"cree_le"?: string,"entreprise_id"?: string,"id"?: string,"nom"?: string,"ordre"?: number,"parent_id"?: string | null,"slug"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "onglets_entreprise_id_fkey"
+      columns: ["entreprise_id"]
+isOneToOne: false
+      referencedRelation: "entreprises"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "onglets_parent_id_fkey"
-      columns: ["parent_id"]
+      columns: ["parent_id","entreprise_id"]
 isOneToOne: false
       referencedRelation: "onglets"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     }
                   ]
                 },"profils": {
                   Row: {
-                    "actif": boolean,"cree_le": string,"email": string,"est_admin": boolean,"id": string,"nom": string | null
+                    "actif": boolean,"cree_le": string,"email": string,"entreprise_id": string | null,"est_admin": boolean,"id": string,"nom": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actif"?: boolean,"cree_le"?: string,"email": string,"est_admin"?: boolean,"id": string,"nom"?: string | null
+                    "actif"?: boolean,"cree_le"?: string,"email": string,"entreprise_id"?: string | null,"est_admin"?: boolean,"id": string,"nom"?: string | null
                   }
                   Update: {
-                    "actif"?: boolean,"cree_le"?: string,"email"?: string,"est_admin"?: boolean,"id"?: string,"nom"?: string | null
+                    "actif"?: boolean,"cree_le"?: string,"email"?: string,"entreprise_id"?: string | null,"est_admin"?: boolean,"id"?: string,"nom"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "profils_entreprise_id_fkey"
+      columns: ["entreprise_id"]
+isOneToOne: false
+      referencedRelation: "entreprises"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"rappels_envoyes": {
                   Row: {
@@ -151,34 +177,34 @@ isOneToOne: false
                   ]
                 },"taches": {
                   Row: {
-                    "adresse": string | null,"adresse_chargement": string | null,"adresse_livraison": string | null,"assignee_id": string | null,"chauffeur": string | null,"chef_equipe": string | null,"client": string | null,"code_tournee": string | null,"commercial": string | null,"cree_le": string,"cree_par": string,"debut": string,"fin": string | null,"groupe_id": string | null,"id": string,"lieu": string | null,"modifie_le": string,"observations": string | null,"onglet_id": string,"origine": Database["public"]['Enums']["origine_tache"],"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
+                    "adresse": string | null,"adresse_chargement": string | null,"adresse_livraison": string | null,"assignee_id": string | null,"chauffeur": string | null,"chef_equipe": string | null,"client": string | null,"code_tournee": string | null,"commercial": string | null,"cree_le": string,"cree_par": string,"debut": string,"entreprise_id": string,"fin": string | null,"groupe_id": string | null,"id": string,"lieu": string | null,"modifie_le": string,"observations": string | null,"onglet_id": string,"origine": Database["public"]['Enums']["origine_tache"],"statut": Database["public"]['Enums']["statut_tache"],"titre": string,"urgente": boolean,"vehicule": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id": string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut": string,"entreprise_id"?: string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id": string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre": string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Update: {
-                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
+                    "adresse"?: string | null,"adresse_chargement"?: string | null,"adresse_livraison"?: string | null,"assignee_id"?: string | null,"chauffeur"?: string | null,"chef_equipe"?: string | null,"client"?: string | null,"code_tournee"?: string | null,"commercial"?: string | null,"cree_le"?: string,"cree_par"?: string,"debut"?: string,"entreprise_id"?: string,"fin"?: string | null,"groupe_id"?: string | null,"id"?: string,"lieu"?: string | null,"modifie_le"?: string,"observations"?: string | null,"onglet_id"?: string,"origine"?: Database["public"]['Enums']["origine_tache"],"statut"?: Database["public"]['Enums']["statut_tache"],"titre"?: string,"urgente"?: boolean,"vehicule"?: string | null
                   }
                   Relationships: [
                     {
       foreignKeyName: "taches_assignee_id_fkey"
-      columns: ["assignee_id"]
+      columns: ["assignee_id","entreprise_id"]
 isOneToOne: false
       referencedRelation: "profils"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     },{
       foreignKeyName: "taches_cree_par_fkey"
-      columns: ["cree_par"]
+      columns: ["cree_par","entreprise_id"]
 isOneToOne: false
       referencedRelation: "profils"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     },{
       foreignKeyName: "taches_onglet_id_fkey"
-      columns: ["onglet_id"]
+      columns: ["onglet_id","entreprise_id"]
 isOneToOne: false
       referencedRelation: "onglets"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","entreprise_id"]
     }
                   ]
                 }
@@ -187,7 +213,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "enregistrer_abonnement_push":
+            "creer_entreprise":
+{ Args: { "p_modele"?: string,"p_nom": string }; Returns: string
+                           },
+"enregistrer_abonnement_push":
 { Args: { "p_appareil"?: string,"p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
 "noter_rappel":
