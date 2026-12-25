@@ -1,4 +1,6 @@
-# Passation : héberger et déployer TEAMLINK (agenda multisecteur)
+# Passation : héberger et déployer HYPHEN (agenda multisecteur)
+
+> L'application s'appelait TEAMLINK jusqu'au 26 décembre 2026. Sur le serveur, les dossiers, le service et l'utilisateur système gardent l'ancien nom : c'est sans effet pour les utilisateurs.
 
 Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'héberger sur un serveur (VPS). Le **README.md** reste la référence pour le fonctionnement, les rôles et les tests. Ce document se concentre sur ce qu'il faut savoir **pour déployer sans casser la sécurité**.
 
@@ -106,8 +108,8 @@ supabase/migrations/20261226100000_entreprises.sql                niveau « entr
 | Site URL | `https://<domaine de l'appli>` | Les emails utilisent `{{ .SiteURL }}/auth/confirmer?token_hash=…` |
 | Redirect URLs | `https://<domaine de l'appli>/**` | Retour après invitation / mot de passe oublié |
 | Durée des liens email (OTP) | `86400` s (24 h) | Une invitation reste valable une journée |
-| Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur TEAMLINK » | Email en français |
-| Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « TEAMLINK : réinitialisation de votre mot de passe » | Email en français |
+| Modèle « Invite user » | `supabase/templates/invitation.html`, sujet « Vous êtes invité·e sur HYPHEN » | Email en français |
+| Modèle « Reset password » | `supabase/templates/mot-de-passe.html`, sujet « HYPHEN : réinitialisation de votre mot de passe » | Email en français |
 | (les deux modèles) | à recopier dans Supabase **à chaque modification** des fichiers du dépôt | Supabase n'envoie que sa propre copie |
 | SMTP | un vrai service (Resend, Brevo…) avec domaine validé | Indispensable avant d'inviter l'équipe |
 
@@ -147,7 +149,7 @@ Pour chaque tâche **urgente** non terminée, un SMS **24 h avant** son début, 
 
 - **Numéros** : chacun saisit le sien dans « Mon profil » (et peut couper les SMS), l'admin peut le saisir dans Équipe. Ils sont rangés dans la table `coordonnees`, lisible seulement par la personne et l'admin.
 - **Envoi** : le script `scripts/envoyer-rappels.mjs` (`npm run rappels`), à lancer **chaque minute** sur le serveur (minuteur systemd, sous l'utilisateur de l'appli). Il demande la liste à la base (`rappels_a_envoyer`), envoie par l'**API OVHcloud SMS**, puis note chaque envoi (`noter_rappel`). Ces deux fonctions et le journal `rappels_envoyes` ne sont accessibles qu'avec la clé secrète.
-- **Texte** : toujours **1 seul SMS** (160 caractères, accents convertis au besoin), par exemple : « TEAMLINK - URGENT demain 08h00 : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr ».
+- **Texte** : toujours **1 seul SMS** (160 caractères, accents convertis au besoin), par exemple : « HYPHEN - URGENT demain 08h00 : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr ».
 
 ### Variables du script (en plus de celles de l'appli)
 
@@ -157,14 +159,14 @@ Pour chaque tâche **urgente** non terminée, un SMS **24 h avant** son début, 
 | `SMS_MAX_PAR_PASSAGE` | garde-fou contre un emballement (défaut 30 SMS par minute) |
 | `OVH_APP_KEY`, `OVH_APP_SECRET`, `OVH_CONSUMER_KEY` | clés de l'API OVHcloud, limitées si possible au droit `POST /sms/<service>/jobs` |
 | `OVH_SMS_SERVICE` | le compte SMS OVH, par exemple `sms-ab12345-1` |
-| `OVH_SMS_EXPEDITEUR` | facultatif : `TEAMLINK` une fois l'expéditeur validé par OVH ; vide = OVH envoie depuis un numéro court |
+| `OVH_SMS_EXPEDITEUR` | facultatif : `HYPHEN` une fois l'expéditeur validé par OVH ; vide = OVH envoie depuis un numéro court |
 
 Ces clés sont **secrètes** : un fichier d'environnement en 600, lisible par l'utilisateur de l'appli seul, jamais préfixées `NEXT_PUBLIC_`.
 
 ### Mise en place sur le serveur
 
 1. Appliquer la migration `20261220110000_rappels_sms.sql`, puis redéployer l'appli.
-2. Créer le compte SMS OVH, acheter un premier pack de crédits, créer les clés d'API ; demander l'expéditeur `TEAMLINK` (validation par OVH).
+2. Créer le compte SMS OVH, acheter un premier pack de crédits, créer les clés d'API ; demander l'expéditeur `HYPHEN` (validation par OVH).
 3. Un service systemd `oneshot` qui lance `node scripts/envoyer-rappels.mjs` dans le dossier de l'appli, sous son utilisateur, avec les fichiers d'environnement ; et un minuteur toutes les minutes.
 4. Laisser d'abord `SMS_MODE=journal` et lire les journaux, puis passer à `envoi`.
 5. Test réel : saisir son numéro dans « Mon profil », créer une tâche urgente qui commence dans moins de 24 h et se l'assigner : le SMS part à la minute suivante.

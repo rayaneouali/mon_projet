@@ -14,7 +14,7 @@
  *   SMS_MAX_PAR_PASSAGE                            garde-fou contre un emballement (défaut : 30)
  *   OVH_APP_KEY, OVH_APP_SECRET, OVH_CONSUMER_KEY  clés de l'API OVHcloud (droit POST /sms/*)
  *   OVH_SMS_SERVICE                                compte SMS OVH, par exemple sms-ab12345-1
- *   OVH_SMS_EXPEDITEUR                             facultatif : « TEAMLINK » une fois validé par OVH
+ *   OVH_SMS_EXPEDITEUR                             facultatif : « HYPHEN » une fois validé par OVH
  *   SMS_SECOURS                                    « oui » (défaut) ou « non » : plus aucun SMS, notifications seulement
  *   NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUJET   notifications (clés VAPID, sujet mailto:…)
  *

@@ -46,8 +46,8 @@ export function tientEnUnSms(texte) {
 
 /**
  * Le texte du rappel. Exemples :
- *   TEAMLINK - URGENT demain 08h00 : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr
- *   TEAMLINK - URGENT dans 45 min (08h00) : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr
+ *   HYPHEN - URGENT demain 08h00 : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr
+ *   HYPHEN - URGENT dans 45 min (08h00) : Livraison palettes Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr
  * Le titre est raccourci si besoin pour rester en 1 seul SMS.
  */
 export function construireMessage({ rappel, titre, debut, onglet, maintenant = new Date(), site = "" }) {
@@ -63,7 +63,7 @@ export function construireMessage({ rappel, titre, debut, onglet, maintenant = n
   }
   const lieu = onglet ? ` (${versAlphabetSms(onglet)})` : "";
   const fin = site ? `. ${site}` : ".";
-  const debutTexte = `TEAMLINK - URGENT ${quand} : `;
+  const debutTexte = `HYPHEN - URGENT ${quand} : `;
   const place = LONGUEUR_SMS - debutTexte.length - lieu.length - fin.length;
   let t = versAlphabetSms(titre).trim();
   if (t.length > place) t = `${t.slice(0, Math.max(0, place - 3)).trimEnd()}...`;

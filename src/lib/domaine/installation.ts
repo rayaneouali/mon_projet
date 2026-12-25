@@ -1,5 +1,5 @@
 /**
- * Aide à l'installation de TEAMLINK sur l'écran d'accueil du téléphone.
+ * Aide à l'installation de HYPHEN sur l'écran d'accueil du téléphone.
  *
  * Safari (iPhone, iPad) ne propose jamais l'installation de lui-même : on
  * affiche les étapes. Chrome (Android) donne un vrai bouton « Installer »

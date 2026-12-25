@@ -15,13 +15,13 @@ describe("texte du SMS", () => {
         maintenant,
         site: "teamlink.gleamly.fr",
       }),
-    ).toBe("TEAMLINK - URGENT demain 08h00 : Livraison palettes entrepot Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr");
+    ).toBe("HYPHEN - URGENT demain 08h00 : Livraison palettes entrepot Bonneuil (Transport - Poids lourd). teamlink.gleamly.fr");
   });
 
   it("rappel de l'heure : minutes restantes et heure", () => {
     expect(
       construireMessage({ rappel: "heure", titre: "Chargement quai 3", debut: "2026-12-20T14:45:00Z", onglet: "Rack", maintenant, site: "teamlink.gleamly.fr" }),
-    ).toBe("TEAMLINK - URGENT dans 45 min (15h45) : Chargement quai 3 (Rack). teamlink.gleamly.fr");
+    ).toBe("HYPHEN - URGENT dans 45 min (15h45) : Chargement quai 3 (Rack). teamlink.gleamly.fr");
   });
 
   it("un rappel « veille » le jour même dit « aujourd'hui »", () => {
@@ -66,13 +66,13 @@ describe("journaux et API OVH", () => {
       expect(init.headers["X-Ovh-Application"]).toBe("AK");
       expect(init.headers["X-Ovh-Signature"]).toMatch(/^\$1\$[0-9a-f]{40}$/);
       const corps = JSON.parse(init.body);
-      expect(corps).toMatchObject({ receivers: ["+33612345678"], sender: "TEAMLINK", noStopClause: true, coding: "7bit" });
+      expect(corps).toMatchObject({ receivers: ["+33612345678"], sender: "HYPHEN", noStopClause: true, coding: "7bit" });
       return new Response(JSON.stringify({ ids: [42], totalCreditsRemoved: 1, invalidReceivers: [] }), { status: 200 });
     });
     const r = await envoyerSmsOvh({
       cles: { application: "AK", secret: "AS", consommateur: "CK" },
       service: "sms-ab12345-1",
-      expediteur: "TEAMLINK",
+      expediteur: "HYPHEN",
       numero: "+33612345678",
       message: "Test",
       fetch,

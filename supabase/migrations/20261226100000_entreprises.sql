@@ -48,7 +48,7 @@ declare
   v_premiere uuid;
   v_table text;
 begin
-  insert into public.entreprises (nom) values ('TEAMLINK') returning id into v_premiere;
+  insert into public.entreprises (nom) values ('HYPHEN') returning id into v_premiere;
   foreach v_table in array array['profils', 'onglets', 'acces_onglets', 'taches'] loop
     execute format('alter table public.%I add column entreprise_id uuid default %L', v_table, v_premiere);
     execute format('alter table public.%I alter column entreprise_id drop default', v_table);

@@ -17,8 +17,8 @@ function taillePng(chemin: string) {
 describe("manifeste de l'appli", () => {
   const m = manifest();
 
-  it("nom affiché sous l'icône : TEAMLINK ; ouverture en plein écran sur l'accueil", () => {
-    expect(m.short_name).toBe("TEAMLINK");
+  it("nom affiché sous l'icône : HYPHEN ; ouverture en plein écran sur l'accueil", () => {
+    expect(m.short_name).toBe("HYPHEN");
     expect(m.display).toBe("standalone");
     expect(m.start_url).toBe("/");
   });
@@ -38,7 +38,7 @@ describe("iPhone", () => {
     expect(taillePng(join(RACINE, "src", "app", "apple-icon.png"))).toEqual({ largeur: 180, hauteur: 180 });
   });
 
-  it("titre TEAMLINK et ouverture en plein écran, y compris sur les anciens iPhone", () => {
+  it("titre HYPHEN et ouverture en plein écran, y compris sur les anciens iPhone", () => {
     const layout = readFileSync(join(RACINE, "src", "app", "layout.tsx"), "utf8");
     expect(layout).toMatch(/appleWebApp: \{ capable: true, title: NOM_APPLI/);
     expect(layout).toContain('"apple-mobile-web-app-capable": "yes"');
@@ -51,7 +51,7 @@ describe("emails : astuce d'installation sous le bouton", () => {
     ["mot-de-passe.html", "Choisir un nouveau mot de passe"],
   ])("%s", (fichier, bouton) => {
     const html = readFileSync(join(RACINE, "supabase", "templates", fichier), "utf8");
-    const astuce = html.indexOf("Astuce : installez TEAMLINK sur votre téléphone");
+    const astuce = html.indexOf("Astuce : installez HYPHEN sur votre téléphone");
     expect(astuce).toBeGreaterThan(html.indexOf(bouton));
     expect(html).toContain("Safari&nbsp;› •••&nbsp;› Partager&nbsp;› Sur l'écran d'accueil");
     expect(html).toContain("Chrome&nbsp;› ⋮&nbsp;› Installer l'application");

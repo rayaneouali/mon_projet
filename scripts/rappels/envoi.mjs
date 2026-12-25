@@ -6,7 +6,7 @@ const FUSEAU = "Europe/Paris";
  * Le contenu de la notification d'un rappel (titre, texte, page à ouvrir).
  *   « URGENT · dans 45 min (15h45) » / « Chargement quai 3 — Opérationnel »
  */
-export function construireNotification({ rappel, titre, debut, section, maintenant = new Date(), tacheId, nomAppli = "TEAMLINK" }) {
+export function construireNotification({ rappel, titre, debut, section, maintenant = new Date(), tacheId, nomAppli = "HYPHEN" }) {
   const d = DateTime.fromISO(typeof debut === "string" ? debut : debut.toISOString(), { zone: FUSEAU });
   const m = DateTime.fromJSDate(maintenant, { zone: FUSEAU });
   const heure = d.toFormat("HH'h'mm");

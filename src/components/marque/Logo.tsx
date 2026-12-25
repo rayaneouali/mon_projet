@@ -1,24 +1,31 @@
 import Link from "next/link";
 import { clsx } from "clsx";
+import { CABINE, CADRE, COULEUR_TRAIT, DEGRADE, RAYON_ROUE, REMORQUE, ROUES, TRAIT } from "./marque-hyphen.mjs";
 import { STUDIO } from "./RaynStudio";
 
 /** Le nom de l'application, et son nom complet avec celui du studio qui l'a conçue. */
-export const NOM_APPLI = "TEAMLINK";
+export const NOM_APPLI = "HYPHEN";
 export const NOM_COMPLET = `${NOM_APPLI} by ${STUDIO}`;
 
-/** Le symbole : un « A » triangulaire, dégradé violet → vert, étincelle ambre. */
+/** Le symbole : un camion qui se lit aussi comme un H ; le trait d'union ambre relie la remorque à la cabine. */
 export function Symbole({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+    <svg viewBox={CADRE} className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="symbole-degrade" x1="0.2" y1="0" x2="0.9" y2="1">
-          <stop offset="0" stopColor="#a084ff" />
-          <stop offset="0.55" stopColor="#8052ff" />
-          <stop offset="1" stopColor="#15846e" />
+        <linearGradient id="symbole-degrade" gradientUnits="userSpaceOnUse" x1="6" y1="10" x2="60" y2="54">
+          {DEGRADE.map(([position, couleur]) => (
+            <stop key={position} offset={position} stopColor={couleur} />
+          ))}
         </linearGradient>
       </defs>
-      <path d="M32 6 L59 56 H42 L32 37 L22 56 H5 Z" fill="url(#symbole-degrade)" />
-      <path d="M32 44 L37 53.5 H27 Z" fill="#ffb829" />
+      <g fill="url(#symbole-degrade)" fillRule="evenodd">
+        <path d={REMORQUE} />
+        <path d={CABINE} />
+        {ROUES.map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r={RAYON_ROUE} />
+        ))}
+      </g>
+      <rect {...TRAIT} fill={COULEUR_TRAIT} />
     </svg>
   );
 }
@@ -26,12 +33,9 @@ export function Symbole({ className }: { className?: string }) {
 export function Logo({ className, lien = true }: { className?: string; lien?: boolean }) {
   const contenu = (
     <span className={clsx("group inline-flex items-center gap-2.5", className)}>
-      <Symbole className="size-7 transition-transform duration-500 ease-[var(--ease-ressort)] group-hover:rotate-[-8deg] group-hover:scale-110" />
-      {/* « TEAM » affirmé, « LINK » léger : la même grammaire que RAYN STUDIO. */}
-      <span className="text-[1rem] tracking-[0.12em] text-white">
-        <span className="font-[750]">TEAM</span>
-        <span className="font-light text-white/70">LINK</span>
-      </span>
+      {/* Au survol, le camion avance. */}
+      <Symbole className="h-[1.55rem] w-auto shrink-0 transition-transform duration-500 ease-[var(--ease-ressort)] group-hover:translate-x-1" />
+      <span className="text-[1rem] font-[750] tracking-[0.12em] text-white">{NOM_APPLI}</span>
     </span>
   );
   return lien ? (

@@ -1,6 +1,6 @@
-# TEAMLINK by RAYN STUDIO
+# HYPHEN by RAYN STUDIO
 
-**TEAMLINK** est l'agenda connecté des sociétés de la famille, conçu par RAYN STUDIO. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
+**HYPHEN** est l'agenda connecté des sociétés de la famille, conçu par RAYN STUDIO. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
 
 - **Rack** ;
 - **Transport**, avec deux sous-onglets : **Poids lourd** et **Poids léger** ;
@@ -304,7 +304,7 @@ npm run entreprises -- liste
 ```
 
 ```bash
-npm run entreprises -- creer "Dupont SARL" --sections-de "TEAMLINK"
+npm run entreprises -- creer "Dupont SARL" --sections-de "HYPHEN"
 ```
 
 ```bash
@@ -358,12 +358,12 @@ Le fichier `supabase/config.jsonc` règle tout cela en local. **En ligne, il fau
 
 1. **Désactiver les inscriptions libres** (*Sign In / Providers* → *Allow new users to sign up* : **off**). Seules les personnes invitées peuvent entrer. Même si quelqu'un réussissait à créer un compte, la RLS ne lui donnerait accès à rien.
 2. **URL Configuration** :
-   - *Site URL* = l'adresse de l'application, par exemple `https://teamlink.mon-entreprise.fr` ;
+   - *Site URL* = l'adresse de l'application, par exemple `https://hyphen.mon-entreprise.fr` ;
    - *Redirect URLs* = la même adresse suivie de `/**`.
 3. **Durée des liens** : dans *Email*, régler *Email OTP Expiration* sur `86400` (24 h), pour que les invitations restent valables une journée.
 4. **Modèles d'email** (*Emails* → *Templates*) : recopier les modèles en français de ce dépôt.
-   - *Invite user* : sujet « Vous êtes invité·e sur TEAMLINK », contenu de `supabase/templates/invitation.html` ;
-   - *Reset password* : sujet « TEAMLINK : réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
+   - *Invite user* : sujet « Vous êtes invité·e sur HYPHEN », contenu de `supabase/templates/invitation.html` ;
+   - *Reset password* : sujet « HYPHEN : réinitialisation de votre mot de passe », contenu de `supabase/templates/mot-de-passe.html`.
 5. **Envoi des emails (SMTP)** : *indispensable avant d'inviter l'équipe*.
 
    Le service d'envoi fourni par défaut par Supabase sert aux essais :
@@ -393,7 +393,7 @@ Variables d'environnement à déclarer chez l'hébergeur :
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://VOTRE_PROJECT_REF.supabase.co`                     |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | la clé « publishable » (`sb_publishable_…`)                 |
 | `SUPABASE_SECRET_KEY`                  | la clé « secret » (`sb_secret_…`) — **variable serveur, jamais préfixée `NEXT_PUBLIC_`** |
-| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://teamlink.mon-entreprise.fr` |
+| `NEXT_PUBLIC_SITE_URL`                 | l'adresse publique, par exemple `https://hyphen.mon-entreprise.fr` |
 
 Ensuite :
 
@@ -414,7 +414,7 @@ Ensuite :
 - **iPhone** : ouvrir l'adresse dans Safari, toucher « ••• » en bas à droite (ou le bouton *Partager* sur les anciens iPhone), puis *Partager* → *Sur l'écran d'accueil* → *Ajouter*.
 - **Android** : ouvrir l'adresse dans Chrome, puis menu ⋮ → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
 
-TEAMLINK s'ouvre alors en plein écran, comme une application.
+HYPHEN s'ouvre alors en plein écran, comme une application.
 
 Dans l'appli, une bannière en haut de page guide les employés (`components/coquille/BanniereInstallation.tsx`, règles dans `lib/domaine/installation.ts`) :
 
@@ -444,6 +444,7 @@ supabase/
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
 scripts/entreprises.mjs       créer, couper ou rétablir une entreprise (serveur seulement)
+scripts/generer-icones.mjs    icônes de l'appli, à partir du logo (components/marque/marque-hyphen.mjs)
 src/
   proxy.ts                    renvoie vers /connexion quand on n'est pas connecté
   app/                        les pages : accueil, onglet/[slug], admin, profil, connexion…

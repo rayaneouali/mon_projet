@@ -14,7 +14,7 @@ import {
 } from "@/lib/domaine/installation";
 
 /**
- * « Installez TEAMLINK sur votre écran d'accueil ».
+ * « Installez HYPHEN sur votre écran d'accueil ».
  *  - iPhone / iPad (Safari) : les étapes, car Safari ne propose jamais l'installation de lui-même ;
  *  - Android (Chrome) : un vrai bouton « Installer » ;
  *  - rien sur ordinateur, ni dans l'appli installée ; « Plus tard » la cache 7 jours.
@@ -122,7 +122,7 @@ export function BanniereInstallation() {
         <Image src="/icones/icone-192.png" alt="" width={44} height={44} className="size-11 shrink-0 rounded-[11px]" />
         <div className="min-w-0 flex-1">
           <h2 id="installation-titre" className="text-[0.95rem] font-medium leading-snug text-white">
-            Installez TEAMLINK sur votre écran d&apos;accueil
+            Installez HYPHEN sur votre écran d&apos;accueil
           </h2>
           {banniere === "android" ? (
             <p className="mt-1 text-[0.82rem] leading-relaxed text-brume">
