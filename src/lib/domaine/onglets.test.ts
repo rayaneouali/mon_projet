@@ -12,8 +12,9 @@ const lourd = onglet("poids-lourd", "Poids lourd", 1, "transport");
 const rack = onglet("rack", "Rack", 1);
 const leger = onglet("poids-leger", "Poids léger", 2, "transport");
 const transport = onglet("transport", "Transport", 2);
-const tp = onglet("tp", "TP", 3);
-const tous = [lourd, rack, leger, transport, tp];
+const tp = onglet("tp", "TP", 3, "transport");
+const commercial = onglet("commercial", "Commercial", 4);
+const tous = [lourd, rack, leger, transport, tp, commercial];
 
 function contexte(onglets: Onglet[], mesRoles: Contexte["mesRoles"], admin = false): Contexte {
   return { moi: { id: "moi", email: "", nom: null, est_admin: admin }, onglets, mesRoles, personnes: [], acces: [] };
@@ -21,28 +22,31 @@ function contexte(onglets: Onglet[], mesRoles: Contexte["mesRoles"], admin = fal
 
 describe("arbre des onglets", () => {
   it("la navigation ne montre que les onglets principaux, dans l'ordre", () => {
-    expect(ongletsPrincipaux(tous).map((o) => o.nom)).toEqual(["Rack", "Transport", "TP"]);
+    expect(ongletsPrincipaux(tous).map((o) => o.nom)).toEqual(["Rack", "Transport", "Commercial"]);
   });
 
-  it("Transport contient Poids lourd puis Poids léger", () => {
-    expect(sousOnglets(tous, "transport").map((o) => o.nom)).toEqual(["Poids lourd", "Poids léger"]);
+  it("Transport contient Poids lourd, Poids léger puis TP", () => {
+    expect(sousOnglets(tous, "transport").map((o) => o.nom)).toEqual(["Poids lourd", "Poids léger", "TP"]);
   });
 
-  it("les tâches se rangent dans Rack, Poids lourd, Poids léger, TP (jamais dans Transport)", () => {
-    expect(ongletsFinaux(tous).map((o) => o.nom)).toEqual(["Rack", "Poids lourd", "Poids léger", "TP"]);
+  it("les tâches se rangent dans Rack, Poids lourd, Poids léger, TP, Commercial (jamais dans Transport)", () => {
+    expect(ongletsFinaux(tous).map((o) => o.nom)).toEqual(["Rack", "Poids lourd", "Poids léger", "TP", "Commercial"]);
     expect(estOngletFinal(tous, "transport")).toBe(false);
     expect(estOngletFinal(tous, "rack")).toBe(true);
   });
 
   it("un sous-onglet porte le nom de son parent", () => {
     expect(nomComplet(tous, lourd)).toBe("Transport · Poids lourd");
+    expect(nomComplet(tous, tp)).toBe("Transport · TP");
     expect(nomComplet(tous, rack)).toBe("Rack");
     expect(nomComplet(tous, undefined)).toBe("");
   });
 
   it("un nouveau sous-onglet ajouté en base apparaît sans changer le code", () => {
-    const frigo = onglet("frigo", "Frigorifique", 3, "transport");
-    expect(ongletsFinaux([...tous, frigo]).map((o) => o.nom)).toEqual(["Rack", "Poids lourd", "Poids léger", "Frigorifique", "TP"]);
+    const frigo = onglet("frigo", "Frigorifique", 4, "transport");
+    expect(ongletsFinaux([...tous, frigo]).map((o) => o.nom)).toEqual([
+      "Rack", "Poids lourd", "Poids léger", "TP", "Frigorifique", "Commercial",
+    ]);
   });
 });
 
@@ -56,8 +60,8 @@ describe("teinteOnglet", () => {
 
   it("donne des couleurs différentes aux onglets principaux et aux sous-onglets d'un même parent", () => {
     expect(teinteOnglet(tous, rack)).not.toBe(teinteOnglet(tous, transport));
-    expect(teinteOnglet(tous, lourd)).not.toBe(teinteOnglet(tous, leger));
-    expect(teinteOnglet(tous, lourd)).not.toBe(teinteOnglet(tous, transport));
+    const teintes = [transport, lourd, leger, tp].map((o) => teinteOnglet(tous, o));
+    expect(new Set(teintes).size).toBe(4);
   });
 
   it("reste une couleur valide pour un ordre nul, négatif ou très grand", () => {
@@ -76,7 +80,7 @@ describe("création de tâche et sous-onglets", () => {
   it("même l'admin ne crée pas de tâche directement dans Transport", () => {
     const ctx = contexte(tous, {}, true);
     expect(peutCreerDans(ctx, "transport")).toBe(false);
-    expect(ongletsCreables(ctx).map((o) => o.nom)).toEqual(["Rack", "Poids lourd", "Poids léger", "TP"]);
+    expect(ongletsCreables(ctx).map((o) => o.nom)).toEqual(["Rack", "Poids lourd", "Poids léger", "TP", "Commercial"]);
   });
 
   it("sur la page Transport, propose le sous-onglet filtré, sinon le premier possible", () => {

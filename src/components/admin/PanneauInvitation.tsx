@@ -30,7 +30,7 @@ function Formulaire({
   const { notifier } = useNotifications();
   const [email, setEmail] = useState("");
   const [nom, setNom] = useState("");
-  // Rôle choisi pour chaque onglet final (Rack, Poids lourd, Poids léger, TP).
+  // Rôle choisi pour chaque onglet final (Rack, Poids lourd, Poids léger, TP, Commercial).
   const finaux = ongletsFinaux(onglets);
   const [roles, setRoles] = useState<Record<string, Role | null>>(finaux.length === 1 ? { [finaux[0].id]: "employe" } : {});
   const [erreur, setErreur] = useState<string | null>(null);

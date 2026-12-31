@@ -39,7 +39,7 @@ function appliquer(membres: Membre[], c: Changement): Membre[] {
 
 export function EspaceEquipe({ equipe }: { equipe: Equipe }) {
   const { onglets, moiId } = equipe;
-  // Une colonne par onglet principal (Rack, Transport, TP) ; Transport regroupe ses sous-onglets.
+  // Une colonne par onglet principal (Rack, Transport, Commercial) ; Transport regroupe ses sous-onglets.
   const principaux = ongletsPrincipaux(onglets);
   const finauxDe = (id: string) => {
     const enfants = sousOnglets(onglets, id);

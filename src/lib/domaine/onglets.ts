@@ -34,7 +34,7 @@ export function estOngletFinal(onglets: NoeudOnglet[], id: string) {
 
 /**
  * Les onglets qui portent des tâches, dans l'ordre d'affichage :
- * Rack, Poids lourd, Poids léger, TP (chaque parent est remplacé par ses sous-onglets).
+ * Rack, Poids lourd, Poids léger, TP, Commercial (chaque parent est remplacé par ses sous-onglets).
  */
 export function ongletsFinaux<T extends NoeudOnglet>(onglets: T[]): T[] {
   return ongletsPrincipaux(onglets).flatMap((p) => {

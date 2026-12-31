@@ -11,12 +11,12 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Élément | Valeur |
 | --- | --- |
 | Dépôt | `rayaneouali/mon_projet`, branche **`claude/great-mayer-pauahs`** (la branche `main` ne contient que le commit initial) |
-| Application | Agenda d'équipe multisecteur : un onglet par activité (Rack ; Transport avec ses sous-onglets Poids lourd et Poids léger ; TP ; Commercial), calendrier par onglet, vue combinée de Transport, espace admin « Équipe » |
+| Application | Agenda d'équipe multisecteur : un onglet par activité (Rack ; Transport avec ses sous-onglets Poids lourd, Poids léger et TP ; Commercial), calendrier par onglet, vue combinée de Transport, espace admin « Équipe » |
 | Front + serveur | Next.js **16.5.1** (App Router, rendu à la demande), React 19.3, TypeScript |
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 187 tests pgTAP (règles d'accès), 154 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 356 tests pgTAP (règles d'accès), 167 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -73,7 +73,7 @@ supabase/migrations/20261208150000_schema.sql                     tables, contra
 supabase/migrations/20261208150100_fonctions_et_declencheurs.sql  fonctions prive.*, déclencheurs de contrôle
 supabase/migrations/20261208150200_regles_rls.sql                 toutes les règles d'accès
 supabase/migrations/20261208150300_onglets_initiaux.sql           premiers onglets + publication temps réel de `taches`
-supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets : Rack, Transport (Poids lourd, Poids léger), TP
+supabase/migrations/20261209100000_sous_onglets.sql               sous-onglets : Poids lourd et Poids léger dans Transport ; onglet TP
 supabase/migrations/20261220100000_champs_par_onglet.sql          cases de tâche propres à chaque onglet (chauffeur, code tournée, adresses de chargement / livraison, observations…)
 supabase/migrations/20261220110000_rappels_sms.sql                rappels SMS : numéros (table coordonnees), journal des envois, fonctions réservées au serveur
 supabase/migrations/20261221100000_secteur_commercial.sql         onglet Commercial ; cases « lieu » et « nom du commercial »
@@ -82,10 +82,11 @@ supabase/migrations/20261221120000_comptes_telephone.sql          comptes invit�
 supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la connexion par numéro et l'unicité du numéro
 supabase/migrations/20261222200000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
+supabase/migrations/20261231190000_tp_dans_transport.sql          TP devient un sous-onglet de Transport (une ligne déplacée ; tâches et rôles conservés)
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 13 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer les 14 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -94,7 +95,7 @@ supabase/migrations/20261226100000_entreprises.sql                niveau « entr
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 187 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 356 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 

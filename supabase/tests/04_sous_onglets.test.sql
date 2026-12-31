@@ -1,13 +1,70 @@
 -- =============================================================================
--- TESTS — SOUS-ONGLETS : Transport → Poids lourd / Poids léger
+-- TESTS — SOUS-ONGLETS : Transport → Poids lourd / Poids léger / TP
 -- =============================================================================
 begin;
 \ir outils/jeu_de_test.psql
 select no_plan();
 
 -- -----------------------------------------------------------------------------
+-- L'arbre : TP est un sous-onglet de Transport, plus un onglet principal
+-- -----------------------------------------------------------------------------
+select results_eq(
+  $$ select slug from public.onglets where parent_id is null order by ordre $$,
+  array['rack', 'transport', 'commercial'],
+  'Les onglets principaux sont Rack, Transport et Commercial'
+);
+
+select results_eq(
+  $$ select slug from public.onglets where parent_id = tests.onglet('transport') order by ordre $$,
+  array['poids-lourd', 'poids-leger', 'tp'],
+  'Transport contient Poids lourd, Poids léger et TP, dans cet ordre'
+);
+
+-- Responsable de TP seulement : TP et Transport qui le contient, rien d'autre.
+insert into public.acces_onglets (profil_id, onglet_id, role)
+values (tests.id('sans.acces@rls.test'), tests.onglet('tp'), 'responsable');
+select tests.se_connecter('sans.acces@rls.test');
+
+select results_eq(
+  $$ select slug from public.onglets order by slug $$,
+  array['tp', 'transport'],
+  'Un responsable TP voit Transport et TP, ni Poids lourd ni Poids léger'
+);
+
+select results_eq(
+  $$ select titre from public.taches $$,
+  array['P1 créée par l''admin'],
+  'Un responsable TP voit les tâches de TP, aucune autre tâche de Transport'
+);
+
+select throws_ok(
+  $$ insert into public.taches (onglet_id, titre, debut)
+     values (tests.onglet('poids-lourd'), 'Intrusion Poids lourd', now()) $$,
+  '42501', null,
+  'Un responsable TP ne peut pas créer de tâche dans Poids lourd'
+);
+
+-- L'inverse : un rôle dans les autres sous-onglets de Transport n'ouvre pas TP.
+reset role;
+select tests.se_connecter('resp.transport@rls.test');
+
+select throws_ok(
+  $$ insert into public.taches (onglet_id, titre, debut)
+     values (tests.onglet('tp'), 'Intrusion TP', now()) $$,
+  '42501', null,
+  'Un responsable de Poids lourd et Poids léger ne peut pas créer de tâche dans TP'
+);
+
+select throws_ok(
+  $$ update public.taches set onglet_id = tests.onglet('tp') where titre = 'T4 sans assigné' $$,
+  '42501', 'Seul un responsable des deux onglets peut déplacer une tâche vers un autre onglet.',
+  'Un responsable de Poids lourd et Poids léger ne peut pas envoyer une tâche dans TP'
+);
+
+-- -----------------------------------------------------------------------------
 -- Employé Poids léger : il ne voit que son sous-onglet
 -- -----------------------------------------------------------------------------
+reset role;
 select tests.se_connecter('emp.leger@rls.test');
 
 select results_eq(
@@ -93,8 +150,8 @@ reset role;
 select tests.se_connecter('emp.r@rls.test');
 select results_eq(
   $$ select slug from public.onglets order by slug $$,
-  array['poids-leger', 'poids-lourd', 'rack', 'transport'],
-  'Avec l''accès Transport, emp.r voit maintenant les deux sous-onglets'
+  array['poids-leger', 'poids-lourd', 'rack', 'tp', 'transport'],
+  'Avec l''accès à tout Transport, emp.r voit maintenant les trois sous-onglets'
 );
 
 -- -----------------------------------------------------------------------------
@@ -123,7 +180,7 @@ select tests.se_connecter('resp.transport@rls.test');
 select lives_ok(
   $$ update public.taches set onglet_id = tests.onglet('poids-leger')
      where titre = 'T4 sans assigné' $$,
-  'Un responsable des deux sous-onglets peut déplacer une tâche de Poids lourd à Poids léger'
+  'Un responsable de Poids lourd et Poids léger peut déplacer une tâche de l''un à l''autre'
 );
 
 select throws_ok(
@@ -151,7 +208,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ update public.onglets set parent_id = id where slug = 'tp' $$,
+  $$ update public.onglets set parent_id = id where slug = 'rack' $$,
   '23514', null,
   'Un onglet ne peut pas être son propre parent'
 );
@@ -159,7 +216,7 @@ select throws_ok(
 -- Ajouter un sous-onglet = une ligne. Personne n'y a accès au départ.
 select lives_ok(
   $$ insert into public.onglets (slug, nom, ordre, parent_id)
-     values ('frigo', 'Frigorifique', 3, tests.onglet('transport')) $$,
+     values ('frigo', 'Frigorifique', 4, tests.onglet('transport')) $$,
   'Ajouter un sous-onglet se fait avec une simple ligne'
 );
 

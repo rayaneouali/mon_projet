@@ -29,7 +29,7 @@ export type AccesDemande = { ongletId: string; role: Role };
 
 /**
  * Transforme les accès demandés en accès réels, sur des onglets finaux :
- * un accès « Transport » devient le même rôle sur Poids lourd ET Poids léger.
+ * un accès « Transport » devient le même rôle sur chacun de ses sous-onglets.
  * Un choix fait directement sur un sous-onglet l'emporte sur celui du parent.
  * Renvoie null si un onglet demandé n'existe pas.
  */

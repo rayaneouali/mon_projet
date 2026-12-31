@@ -57,7 +57,7 @@ select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated
        e.email, '', now(), '{"provider":"email"}', jsonb_build_object('nom', e.nom), now(), now()
 from (values
   ('admin@rls.test',         'Admin Test'),
-  ('resp.transport@rls.test','Responsable Transport (les 2 sous-onglets)'),
+  ('resp.transport@rls.test','Responsable Poids lourd et Poids léger (pas TP)'),
   ('resp.lourd@rls.test',    'Responsable Poids lourd seulement'),
   ('emp.t1@rls.test',        'Employé Poids lourd 1'),
   ('emp.t2@rls.test',        'Employé Poids lourd 2'),
@@ -70,7 +70,7 @@ from (values
 update public.profils set est_admin = true where email = 'admin@rls.test';
 update public.profils set actif = false where email = 'inactif@rls.test';
 
--- Onglets de la V1 : Rack, Transport (Poids lourd, Poids léger), TP.
+-- Onglets : Rack, Transport (Poids lourd, Poids léger, TP), Commercial.
 -- Les accès et les tâches sont toujours sur un onglet « final », jamais sur Transport.
 insert into public.acces_onglets (profil_id, onglet_id, role) values
   (tests.id('resp.transport@rls.test'), tests.onglet('poids-lourd'), 'responsable'),

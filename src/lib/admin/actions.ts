@@ -61,7 +61,7 @@ async function estDansMonEntreprise({ supabase }: Garde, profilId: string) {
 /**
  * Invite une personne par email et lui donne accès aux onglets choisis.
  * Un accès sur un onglet qui a des sous-onglets (Transport) est donné sur
- * chacun de ses sous-onglets (Poids lourd et Poids léger), avec le même rôle.
+ * chacun de ses sous-onglets (Poids lourd, Poids léger, TP), avec le même rôle.
  */
 export async function inviter(saisie: { email: unknown; nom: unknown; acces: unknown }): Promise<ResultatAdmin> {
   return enTantQuAdmin(async ({ supabase, entrepriseId }) => {

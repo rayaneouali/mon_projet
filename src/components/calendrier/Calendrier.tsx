@@ -119,7 +119,7 @@ function versEvenement(t: Tache, modifiable: boolean): EventInput {
 }
 
 type Props = {
-  /** Les onglets finaux affichés : [Rack], ou [Poids lourd, Poids léger] pour Transport. */
+  /** Les onglets finaux affichés : [Rack], ou [Poids lourd, Poids léger, TP] pour Transport. */
   onglets: Onglet[];
   /** Vue combinée d'un onglet qui a des sous-onglets : chaque tâche affiche sa catégorie. */
   categories: boolean;
@@ -133,7 +133,7 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
   const { creer, ouvrir } = useEditeurTache();
   const refCal = useRef<CalendarRef>(null);
 
-  // Filtre « Tout / Poids lourd / Poids léger » (gardé dans l'adresse pour un rechargement).
+  // Filtre « Tout / Poids lourd / Poids léger / TP » (gardé dans l'adresse pour un rechargement).
   const [sous, setSous] = useState<string | null>(sousInitial);
   const choisirSous = (slug: string | null) => {
     setSous(slug);
@@ -217,9 +217,9 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
 
   return (
     <div className="calendrier">
-      {/* Catégories : Tout / Poids lourd / Poids léger */}
+      {/* Catégories : Tout / Poids lourd / Poids léger / TP (serrées sur téléphone, pour tenir sur une ligne dès 360 px) */}
       {categories && onglets.length > 1 && (
-        <div role="tablist" aria-label="Catégorie" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 md:mb-4">
+        <div role="tablist" aria-label="Catégorie" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 max-[359px]:flex-wrap md:mb-4">
           {[null, ...onglets].map((o) => {
             const actif = (o?.slug ?? null) === sous;
             return (
@@ -230,7 +230,7 @@ export function Calendrier({ onglets, categories, sousInitial }: Props) {
                 aria-selected={actif}
                 onClick={() => choisirSous(o?.slug ?? null)}
                 className={clsx(
-                  "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.85rem] transition-all duration-300",
+                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[0.8rem] transition-all duration-300 sm:gap-2 sm:px-4 sm:text-[0.85rem]",
                   actif ? "border-white/80 bg-white font-medium text-black" : "border-white/10 text-brume hover:border-white/25 hover:text-white",
                 )}
               >

@@ -3,8 +3,7 @@
 **HYPHEN** est l'agenda connecté des sociétés de la famille, conçu par RAYN STUDIO. **Un onglet par activité**, qui peut contenir des **sous-onglets**. V1 :
 
 - **Rack** ;
-- **Transport**, avec deux sous-onglets : **Poids lourd** et **Poids léger** ;
-- **TP** ;
+- **Transport**, avec trois sous-onglets : **Poids lourd**, **Poids léger** et **TP** ;
 - **Commercial**.
 
 Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
@@ -13,7 +12,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 
 - **Accueil** : tâches urgentes, tâches manquées et tâches des 7 prochains jours, avec un changement de statut en un clic.
 - **Calendrier** par onglet : vues Jour, Semaine, Mois et Liste, glisser-déposer, création d'une tâche en sélectionnant un créneau.
-- **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger** ; chaque tâche indique sa catégorie.
+- **Transport** affiche ensemble ses sous-onglets, avec un filtre **Tout / Poids lourd / Poids léger / TP** ; chaque tâche indique sa catégorie.
 - **Tâches** : titre, début, fin, statut, badge **URGENT**, personne assignée, plus des **cases propres à chaque onglet** (les adresses ont un lien itinéraire) :
 
   | Onglet | Cases à remplir |
@@ -21,7 +20,7 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
   | Rack | véhicule, client, adresse, chef d'équipe |
   | Transport · Poids léger | véhicule, nom du chauffeur, code tournée, observations |
   | Transport · Poids lourd | véhicule (immatriculation), client, adresse, adresse de chargement, adresse de livraison, observations |
-  | TP | comme Poids lourd |
+  | Transport · TP | comme Poids lourd |
   | Commercial | client, lieu, nom du commercial, observations |
 
   La couleur indique l'origine :
@@ -52,7 +51,7 @@ Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS)
 
 Les rôles se donnent **onglet par onglet** : une personne peut être responsable du Transport et employée du Rack.
 
-**Sous-onglets.** Une tâche appartient toujours à un onglet « final » (Rack, Poids lourd, Poids léger ou TP), jamais directement à Transport. Les rôles aussi se donnent sur un onglet final : on peut être employé de Poids lourd sans rien voir de Poids léger. Dans l'espace Équipe, le sélecteur « Transport » donne **le même rôle sur les deux sous-onglets en un clic** ; la flèche à côté permet de régler chaque sous-onglet séparément. Dans le tableau ci-dessous, « son onglet » veut donc dire : les sous-onglets où la personne a ce rôle.
+**Sous-onglets.** Une tâche appartient toujours à un onglet « final » (Rack, Poids lourd, Poids léger, TP ou Commercial), jamais directement à Transport. Les rôles aussi se donnent sur un onglet final : on peut être employé de Poids lourd sans rien voir de Poids léger ni de TP. Dans l'espace Équipe, le sélecteur « Transport » donne **le même rôle sur tous ses sous-onglets en un clic** ; la flèche à côté permet de régler chaque sous-onglet séparément. Dans le tableau ci-dessous, « son onglet » veut donc dire : les sous-onglets où la personne a ce rôle.
 
 |                            | Admin                    | Responsable de l'onglet                 | Employé de l'onglet                                                                 |
 | -------------------------- | ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -134,7 +133,7 @@ Tous les comptes ont le mot de passe **`Agenda2026!`**.
 | `nadia@agenda.test`   | Employée Transport · Poids léger |
 | `thomas@agenda.test`  | Employé Rack                |
 
-TP n'a encore personne : ses tâches de démonstration sont visibles par l'admin seulement.
+TP (dans Transport) et Commercial n'ont encore personne : leurs tâches de démonstration sont visibles par l'admin seulement.
 
 Une quinzaine de tâches sont réparties autour d'aujourd'hui : urgentes, manquées, terminées, créées par un employé ou par l'encadrement.
 
@@ -161,7 +160,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 349 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 356 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -252,14 +251,14 @@ Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifi
    Un **onglet** (dans la barre de navigation) :
 
    ```sql
-   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 4);
+   insert into public.onglets (slug, nom, ordre) values ('location', 'Location', 5);
    ```
 
    Un **sous-onglet** de Transport :
 
    ```sql
    insert into public.onglets (slug, nom, ordre, parent_id)
-   values ('frigo', 'Frigorifique', 3, (select id from public.onglets where slug = 'transport'));
+   values ('frigo', 'Frigorifique', 4, (select id from public.onglets where slug = 'transport'));
    ```
 
    - `slug` : l'adresse (`/onglet/location`), en minuscules, chiffres et tirets uniquement ;
@@ -435,11 +434,12 @@ supabase/
     …_fonctions_et_declencheurs.sql   fonctions d'aide (prive.*) et déclencheurs de contrôle
     …_regles_rls.sql             TOUTES les règles d'accès
     …_onglets_initiaux.sql       les premiers onglets
-    …_sous_onglets.sql           les sous-onglets ; Rack, Transport (Poids lourd, Poids léger), TP
+    …_sous_onglets.sql           les sous-onglets : Poids lourd et Poids léger dans Transport
     …_secteur_commercial.sql     l'onglet Commercial et ses cases (lieu, nom du commercial)
     …_taches_liees.sql           une tâche sur plusieurs jours / secteurs (groupe_id)
+    …_tp_dans_transport.sql      TP, d'abord onglet à part, devient un sous-onglet de Transport
     …_comptes_telephone.sql      (annulée par …_retrait_comptes_telephone.sql : plus d'invitation ni de connexion par SMS)
-  tests/                      les 349 tests pgTAP des règles d'accès
+  tests/                      les 356 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin

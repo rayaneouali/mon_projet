@@ -11,7 +11,7 @@ export type LienNavigation = {
 export function liensNavigation(ctx: Contexte): LienNavigation[] {
   return [
     { href: "/", libelle: "Accueil", type: "accueil" },
-    // Seuls les onglets principaux : « Transport » regroupe Poids lourd et Poids léger.
+    // Seuls les onglets principaux : « Transport » regroupe Poids lourd, Poids léger et TP.
     ...ongletsPrincipaux(ctx.onglets).map((o) => ({
       href: `/onglet/${o.slug}`,
       libelle: o.nom,

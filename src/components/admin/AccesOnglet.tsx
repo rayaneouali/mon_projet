@@ -10,7 +10,7 @@ import { SelecteurRole } from "./SelecteurRole";
 
 /**
  * Accès d'une personne à un onglet principal.
- *  - Onglet sans sous-onglet (Rack, TP) : un seul sélecteur.
+ *  - Onglet sans sous-onglet (Rack, Commercial) : un seul sélecteur.
  *  - Onglet avec sous-onglets (Transport) : un sélecteur « tout Transport »
  *    qui donne le même rôle partout en 1 clic, et le détail par sous-onglet.
  */
@@ -24,7 +24,7 @@ export function AccesOnglet({
   onChange,
 }: {
   principal: Onglet;
-  /** Sous-onglets de l'onglet principal (vide pour Rack, TP…). */
+  /** Sous-onglets de l'onglet principal (vide pour Rack, Commercial…). */
   enfants: Onglet[];
   /** Tous les onglets (pour les couleurs). */
   onglets: Onglet[];

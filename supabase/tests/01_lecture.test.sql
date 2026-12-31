@@ -13,7 +13,7 @@ select tests.se_connecter('emp.t1@rls.test');
 
 select is_empty(
   $$ select 1 from public.taches where onglet_id in (tests.onglet('rack'), tests.onglet('tp')) $$,
-  'Un employé Transport ne voit AUCUNE tâche des autres onglets (Rack, TP)'
+  'Un employé Poids lourd ne voit AUCUNE tâche de Rack ni de TP'
 );
 
 select is_empty(
@@ -86,7 +86,7 @@ select is_empty(
 );
 
 -- -----------------------------------------------------------------------------
--- Responsable Transport (responsable des 2 sous-onglets)
+-- Responsable de Poids lourd et de Poids léger, sans rôle dans TP
 -- -----------------------------------------------------------------------------
 reset role;
 select tests.se_connecter('resp.transport@rls.test');
@@ -95,18 +95,18 @@ select results_eq(
   $$ select titre from public.taches order by titre $$,
   array['L1 assignée à emp.leger', 'T1 assignée à emp.t1', 'T2 assignée à emp.t2', 'T3 créée par emp.t1',
         'T4 sans assigné', 'T5 assignée au désactivé'],
-  'Un responsable voit TOUTES les tâches de son onglet (Poids lourd ET Poids léger)'
+  'Un responsable voit TOUTES les tâches de ses sous-onglets (Poids lourd ET Poids léger)'
 );
 
 select is_empty(
   $$ select 1 from public.taches where onglet_id in (tests.onglet('rack'), tests.onglet('tp')) $$,
-  'Un responsable Transport ne voit RIEN des autres onglets (Rack, TP)'
+  'Un responsable de Poids lourd et Poids léger ne voit RIEN de Rack ni de TP'
 );
 
 select results_eq(
   $$ select slug from public.onglets order by slug $$,
   array['poids-leger', 'poids-lourd', 'transport'],
-  'Un responsable Transport voit Transport et ses deux sous-onglets, rien d''autre'
+  'Un responsable de Poids lourd et Poids léger voit Transport et ces deux sous-onglets, rien d''autre'
 );
 
 select is(

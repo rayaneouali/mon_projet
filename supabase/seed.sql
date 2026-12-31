@@ -10,8 +10,8 @@
 --   nadia@agenda.test    Employée Transport · Poids léger
 --   thomas@agenda.test   Employé Rack
 --
--- Onglets : Rack, Transport (sous-onglets Poids lourd et Poids léger), TP.
--- TP n'a encore personne : seul l'admin y voit ses tâches.
+-- Onglets : Rack, Transport (sous-onglets Poids lourd, Poids léger et TP), Commercial.
+-- TP et Commercial n'ont encore personne : seul l'admin y voit leurs tâches.
 --
 -- Les dates des tâches sont calculées par rapport à AUJOURD'HUI (heure de
 -- Paris) : il y a donc toujours des tâches manquées, du jour et à venir.
@@ -159,7 +159,7 @@ from (values
    null, 'Fournisseur Mecalux', null,
    'a_faire', false, 'thomas@agenda.test', 'patron@agenda.test'),
 
-  -- TP (travaux publics) : pas encore d'équipe, tâches de l'admin -------------
+  -- TRANSPORT : TP (travaux publics), pas encore d'équipe, tâches de l'admin ---
   ('tp', 'Visite de chantier VRD', pg_temp.a(0, '13:30'), pg_temp.a(0, '15:00'),
    null, 'Mairie de Choisy-le-Roi', 'Avenue de Villeneuve-Saint-Georges, 94600 Choisy-le-Roi',
    'a_faire', false, null, 'patron@agenda.test'),
