@@ -41,6 +41,20 @@ export async function creerTaches(saisies: SaisieTache[]): Promise<Resultat<numb
   return { ok: true, valeur: data?.length ?? 0 };
 }
 
+/**
+ * L'admin fait entrer quelqu'un, comme employé, dans des onglets où il n'est pas encore
+ * (pour pouvoir lui confier une tâche). Un accès déjà là n'est jamais modifié.
+ */
+export async function ajouterAuxOnglets(profilId: string, ongletIds: string[]): Promise<Resultat<null>> {
+  const { error } = await supabaseNavigateur()
+    .from("acces_onglets")
+    .upsert(
+      ongletIds.map((id) => ({ profil_id: profilId, onglet_id: id, role: "employe" as const })),
+      { onConflict: "profil_id,onglet_id", ignoreDuplicates: true },
+    );
+  return error ? { ok: false, erreur: messageErreur(error) } : { ok: true, valeur: null };
+}
+
 export async function modifierTache(id: string, champs: Partial<SaisieTache>): Promise<Resultat<Tache>> {
   const { data, error } = await supabaseNavigateur().from("taches").update(champs).eq("id", id).select(SELECTION_TACHE).maybeSingle();
   if (error) return { ok: false, erreur: messageErreur(error) };

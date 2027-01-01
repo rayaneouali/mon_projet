@@ -57,7 +57,7 @@ export function relatif(iso: string) {
   return versParis(iso).toRelative({ locale: "fr" }) ?? "";
 }
 
-/** Valeurs pour les champs <input type="date"> et <input type="time">. */
+/** Date et heure séparées, pour le formulaire : « 2027-01-15 » et « 08:30 ». */
 export function versChamps(iso: string) {
   const d = versParis(iso);
   return { date: d.toFormat("yyyy-LL-dd"), heure: d.toFormat("HH:mm") };

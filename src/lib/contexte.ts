@@ -21,7 +21,7 @@ export const chargerContexte = cache(async (): Promise<Contexte> => {
     supabase.from("profils").select("id, email, nom, est_admin").eq("id", uid).maybeSingle(),
     supabase.from("onglets").select("*").order("ordre").order("nom"),
     supabase.from("acces_onglets").select("profil_id, onglet_id, role"),
-    supabase.from("profils").select("id, nom, email").order("nom", { nullsFirst: false }),
+    supabase.from("profils").select("id, nom, email, est_admin, actif").order("nom", { nullsFirst: false }),
   ]);
 
   const erreur = moi.error ?? onglets.error ?? acces.error ?? personnes.error;

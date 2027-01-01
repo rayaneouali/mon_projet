@@ -1,5 +1,6 @@
 import type { Contexte } from "@/lib/domaine/types";
 import { ongletsPrincipaux, teinteOnglet } from "@/lib/domaine/onglets";
+import { peutVoirEquipe } from "@/lib/domaine/regles";
 
 export type LienNavigation = {
   href: string;
@@ -18,7 +19,7 @@ export function liensNavigation(ctx: Contexte): LienNavigation[] {
       type: "onglet" as const,
       teinte: teinteOnglet(ctx.onglets, o),
     })),
-    ...(ctx.moi.est_admin ? [{ href: "/admin", libelle: "Équipe", type: "admin" as const }] : []),
+    ...(peutVoirEquipe(ctx) ? [{ href: "/admin", libelle: "Équipe", type: "admin" as const }] : []),
   ];
 }
 

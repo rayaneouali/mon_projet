@@ -1,5 +1,6 @@
-import type { Contexte, Role, Tache } from "./types";
-import { estOngletFinal, ongletsFinaux, sousOnglets } from "./onglets";
+import type { Contexte, Personne, Role, Tache } from "./types";
+import { ROLES } from "./libelles";
+import { estOngletFinal, nomComplet, ongletsFinaux, sousOnglets } from "./onglets";
 
 /**
  * Miroir, côté interface, des règles appliquées par la base (RLS + déclencheurs).
@@ -39,13 +40,50 @@ export function peutSupprimer(ctx: Contexte, t: Pick<Tache, "onglet_id">) {
   return estEncadrement(ctx, t.onglet_id);
 }
 
-/** Personnes à qui je peux assigner une tâche de cet onglet. */
-export function assignablesDans(ctx: Contexte, ongletId: string) {
+/**
+ * Personnes à qui je peux assigner une tâche de cet onglet (comptes actifs seulement).
+ *  - employé : moi seulement ;
+ *  - responsable : les membres de l'onglet ;
+ *  - admin : les membres, tous les admins (moi compris) et tous les responsables,
+ *    même d'un autre onglet (voir `accesManquants`).
+ * Ordre : moi, les membres de l'onglet, puis les autres.
+ */
+export function assignablesDans(ctx: Contexte, ongletId: string): Personne[] {
   if (!estEncadrement(ctx, ongletId)) {
     return ctx.personnes.filter((p) => p.id === ctx.moi.id);
   }
   const membres = new Set(ctx.acces.filter((a) => a.onglet_id === ongletId).map((a) => a.profil_id));
-  return ctx.personnes.filter((p) => membres.has(p.id) || (ctx.moi.est_admin && p.id === ctx.moi.id));
+  const responsables = new Set(ctx.acces.filter((a) => a.role === "responsable").map((a) => a.profil_id));
+  const rang = (p: Personne) => (p.id === ctx.moi.id ? 0 : membres.has(p.id) ? 1 : 2);
+  return ctx.personnes
+    .filter((p) => p.actif && (membres.has(p.id) || (ctx.moi.est_admin && (p.est_admin || responsables.has(p.id)))))
+    .sort((a, b) => rang(a) - rang(b));
+}
+
+/**
+ * Parmi ces onglets, ceux où la personne n'a pas encore d'accès. Pour recevoir une
+ * tâche (et la voir), elle doit y entrer : l'admin l'ajoute comme employé, ce qui ne
+ * lui montre que ses propres tâches. Un admin voit déjà tout : jamais rien à ajouter.
+ */
+export function accesManquants(ctx: Contexte, profilId: string, ongletIds: string[]): string[] {
+  const personne = ctx.personnes.find((p) => p.id === profilId);
+  if (!ctx.moi.est_admin || !personne || personne.est_admin) return [];
+  return ongletIds.filter((id) => !ctx.acces.some((a) => a.profil_id === profilId && a.onglet_id === id));
+}
+
+/** « Admin », « Employé », ou « Responsable · Rack » pour quelqu'un d'un autre onglet. */
+export function qualiteDans(ctx: Contexte, p: Personne, ongletId: string): string | undefined {
+  if (p.est_admin) return "Admin";
+  const acces = ctx.acces.filter((a) => a.profil_id === p.id);
+  const ici = acces.find((a) => a.onglet_id === ongletId);
+  if (ici) return ROLES[ici.role];
+  const ailleurs = acces.filter((a) => a.role === "responsable").map((a) => nomComplet(ctx.onglets, ctx.onglets.find((o) => o.id === a.onglet_id)));
+  return ailleurs.length ? `${ROLES.responsable} · ${ailleurs.length > 1 ? `${ailleurs.length} secteurs` : ailleurs[0]}` : undefined;
+}
+
+/** L'espace Équipe : l'admin, et les responsables (qui peuvent seulement y ajouter quelqu'un chez eux). */
+export function peutVoirEquipe(ctx: Contexte) {
+  return ctx.moi.est_admin || Object.values(ctx.mesRoles).includes("responsable");
 }
 
 /** Onglets (finaux) dans lesquels je peux créer une tâche, dans l'ordre d'affichage. */

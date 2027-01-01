@@ -48,15 +48,15 @@ select isnt((select nom from public.profils where id = tests.id('emp.t2@rls.test
   'Un employé ne peut pas modifier le nom d''un autre');
 
 -- -----------------------------------------------------------------------------
--- Un responsable n'a pas accès aux fonctions admin
+-- Un responsable n'a pas accès aux fonctions admin (il peut seulement ajouter un employé chez lui)
 -- -----------------------------------------------------------------------------
 select tests.se_connecter('resp.transport@rls.test');
 
 select throws_ok(
   $$ insert into public.acces_onglets (profil_id, onglet_id, role)
-     values (tests.id('emp.r@rls.test'), tests.onglet('poids-lourd'), 'employe') $$,
+     values (tests.id('emp.r@rls.test'), tests.onglet('poids-lourd'), 'responsable') $$,
   '42501', null,
-  'Un responsable ne peut pas ajouter quelqu''un à son onglet'
+  'Un responsable ne peut pas nommer un autre responsable (ajouter un employé : voir 10_equipe_responsable)'
 );
 
 update public.acces_onglets set role = 'responsable' where profil_id = tests.id('emp.t1@rls.test');

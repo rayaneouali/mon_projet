@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
 import { CalendarClock, CalendarPlus, Check, ExternalLink, Link2, Navigation, Trash2, UserRound, X, Zap } from "lucide-react";
 import { useContexte } from "@/components/fournisseurs/FournisseurContexte";
@@ -11,14 +11,16 @@ import { Rotor } from "@/components/ui/Chargement";
 import { EnTetePanneau, Panneau } from "@/components/ui/Panneau";
 import { BadgeManquee, BadgeUrgent, PastilleStatut, PuceOrigine } from "./Marqueurs";
 import { SelecteurStatut } from "./SelecteurStatut";
+import { ChoixDateHeure } from "./ChoixDateHeure";
 import { IconeChamp } from "./IconeChamp";
 import { OccurrencesLiees, useOccurrences } from "./OccurrencesLiees";
-import { changerStatut, creerTache, creerTaches, modifierTache, supprimerGroupe, supprimerTache } from "@/lib/domaine/mutations";
+import { ajouterAuxOnglets, changerStatut, creerTache, creerTaches, modifierTache, supprimerGroupe, supprimerTache } from "@/lib/domaine/mutations";
 import { joursDistincts, planifierOccurrences, resumeOccurrences } from "@/lib/domaine/occurrences";
 import { estManquee } from "@/lib/domaine/requetes";
 import { depuisChamps, heure, jourLong, jourRelatif, maintenant, plageHoraire, relatif, versChamps, versParis } from "@/lib/domaine/dates";
-import { libelleStatut, nomAffiche, ORIGINES, ROLES } from "@/lib/domaine/libelles";
+import { libelleStatut, nomAffiche, ORIGINES } from "@/lib/domaine/libelles";
 import {
+  accesManquants,
   assignablesDans,
   estEncadrement,
   ongletParDefaut,
@@ -27,6 +29,7 @@ import {
   peutChangerStatut,
   peutModifierEntierement,
   peutSupprimer,
+  qualiteDans,
 } from "@/lib/domaine/regles";
 import { nomComplet, teinteOnglet } from "@/lib/domaine/onglets";
 import {
@@ -191,6 +194,7 @@ function Formulaire({
   marquerSale: (sale: boolean) => void;
 }) {
   const { notifier } = useNotifications();
+  const router = useRouter();
   const chemin = usePathname();
   const parametres = useSearchParams();
   const sous = parametres.get("sous");
@@ -238,6 +242,12 @@ function Formulaire({
 
   const assignables = v.ongletId ? assignablesDans(ctx, v.ongletId) : [];
   const encadrement = v.ongletId ? estEncadrement(ctx, v.ongletId) : false;
+  // La personne déjà assignée reste affichée même si je ne pourrais pas la choisir moi-même
+  // (un admin sur la tâche d'un responsable, un compte désactivé depuis…).
+  const assigneeActuel = tache?.assignee && v.ongletId === tache.onglet_id && !assignables.some((p) => p.id === tache.assignee!.id) ? tache.assignee : null;
+  // Onglets où la personne choisie doit d'abord entrer pour voir sa tâche (admin seulement).
+  const ongletsAOuvrir =
+    v.assigneeId && v.assigneeId !== tache?.assignee_id ? accesManquants(ctx, v.assigneeId, [v.ongletId, ...v.autresOnglets]) : [];
 
   const changerOnglet = (id: string) => {
     setErreur(null);
@@ -274,6 +284,14 @@ function Formulaire({
       fin = depuisChamps(v.dateFin || v.date, v.heureFin);
       if (!fin) return setErreur("La date ou l'heure de fin n'est pas valide.");
       if (new Date(fin) < new Date(debut)) return setErreur("La fin doit être après le début.");
+    }
+
+    if (ongletsAOuvrir.length > 0) {
+      setEnvoi(true);
+      const r = await ajouterAuxOnglets(v.assigneeId, ongletsAOuvrir);
+      setEnvoi(false);
+      if (!r.ok) return setErreur(r.erreur);
+      router.refresh();
     }
 
     // Création sur plusieurs jours et / ou plusieurs onglets : une occurrence chacun.
@@ -453,40 +471,28 @@ function Formulaire({
 
         {/* Quand */}
         <Section libelle="Quand" icone={<CalendarClock className="size-3.5" />}>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <input type="date" required aria-label="Date de début" value={v.date} onChange={(e) => changerDate(e.target.value)} className="champ" />
-            <input
-              type="time"
-              required
-              aria-label="Heure de début"
-              value={v.heureDebut}
-              onChange={(e) => maj("heureDebut", e.target.value)}
-              className="champ w-[8.75rem] tabular-nums"
-            />
-          </div>
+          <ChoixDateHeure libelle="de début" date={v.date} heure={v.heureDebut} surDate={changerDate} surHeure={(h) => maj("heureDebut", h)} />
           {v.avecFin ? (
-            <div className="mt-2 flex items-center gap-2 animate-fondu">
-              <span className="w-6 shrink-0 text-center text-cendre">→</span>
-              <div className="grid flex-1 grid-cols-[1fr_auto] gap-2">
-                <input
-                  type="date"
-                  aria-label="Date de fin"
-                  value={v.dateFin}
-                  min={v.date}
-                  onChange={(e) => maj("dateFin", e.target.value)}
-                  className="champ"
-                />
-                <input
-                  type="time"
-                  aria-label="Heure de fin"
-                  value={v.heureFin}
-                  onChange={(e) => maj("heureFin", e.target.value)}
-                  className="champ w-[8.75rem] tabular-nums"
-                />
-              </div>
-              <button type="button" onClick={() => maj("avecFin", false)} aria-label="Retirer la fin" className="rounded-full p-2 text-cendre hover:bg-white/5 hover:text-white">
-                <X className="size-4" />
-              </button>
+            <div className="mt-2 animate-fondu">
+              <ChoixDateHeure
+                libelle="de fin"
+                date={v.dateFin}
+                heure={v.heureFin}
+                min={v.date}
+                surDate={(d) => maj("dateFin", d)}
+                surHeure={(h) => maj("heureFin", h)}
+                avant={<span className="w-5 shrink-0 text-center text-cendre">→</span>}
+                apres={
+                  <button
+                    type="button"
+                    onClick={() => maj("avecFin", false)}
+                    aria-label="Retirer la fin"
+                    className="rounded-full p-2 text-cendre hover:bg-white/5 hover:text-white"
+                  >
+                    <X className="size-4" />
+                  </button>
+                }
+              />
             </div>
           ) : (
             <button type="button" onClick={() => maj("avecFin", true)} className="bouton-fantome -ml-3 mt-1">
@@ -496,23 +502,25 @@ function Formulaire({
           {creation && (
             <div className="mt-1">
               {v.autresJours.map((jour, i) => (
-                <div key={i} className="mt-2 flex items-center gap-2 animate-fondu">
-                  <CalendarPlus className="size-4 shrink-0 text-cendre" aria-hidden="true" />
-                  <input
-                    type="date"
-                    aria-label={`Autre jour ${i + 1}`}
-                    value={jour}
-                    onChange={(e) => maj("autresJours", v.autresJours.map((d, j) => (j === i ? e.target.value : d)))}
-                    className="champ flex-1"
+                <div key={i} className="mt-2 animate-fondu">
+                  <ChoixDateHeure
+                    libelle={`autre jour ${i + 1}`}
+                    date={jour}
+                    surDate={(d) => maj("autresJours", v.autresJours.map((x, j) => (j === i ? d : x)))}
+                    ouvertAuDepart={!jour}
+                    moisDeDepart={v.date}
+                    avant={<CalendarPlus className="mx-0.5 size-4 shrink-0 text-cendre" aria-hidden="true" />}
+                    apres={
+                      <button
+                        type="button"
+                        onClick={() => maj("autresJours", v.autresJours.filter((_, j) => j !== i))}
+                        aria-label="Retirer ce jour"
+                        className="rounded-full p-2 text-cendre hover:bg-white/5 hover:text-white"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    }
                   />
-                  <button
-                    type="button"
-                    onClick={() => maj("autresJours", v.autresJours.filter((_, j) => j !== i))}
-                    aria-label="Retirer ce jour"
-                    className="rounded-full p-2 text-cendre hover:bg-white/5 hover:text-white"
-                  >
-                    <X className="size-4" />
-                  </button>
                 </div>
               ))}
               <button type="button" onClick={() => maj("autresJours", [...v.autresJours, ""])} className="bouton-fantome -ml-3 mt-1">
@@ -570,20 +578,32 @@ function Formulaire({
         <Section libelle="Assignée à" icone={<UserRound className="size-3.5" />}>
           <div className="flex flex-wrap gap-2">
             <PastillePersonne actif={v.assigneeId === ""} onClick={() => maj("assigneeId", "")} personne={null} libelle="Personne" />
-            {assignables.map((p) => {
-              const acces = ctx.acces.find((a) => a.profil_id === p.id && a.onglet_id === v.ongletId);
-              return (
-                <PastillePersonne
-                  key={p.id}
-                  actif={v.assigneeId === p.id}
-                  onClick={() => maj("assigneeId", p.id)}
-                  personne={p}
-                  libelle={p.id === ctx.moi.id ? "Moi" : nomAffiche(p)}
-                  detail={encadrement && acces ? ROLES[acces.role] : undefined}
-                />
-              );
-            })}
+            {assigneeActuel && (
+              <PastillePersonne
+                actif={v.assigneeId === assigneeActuel.id}
+                onClick={() => maj("assigneeId", assigneeActuel.id)}
+                personne={assigneeActuel}
+                libelle={nomAffiche(assigneeActuel)}
+              />
+            )}
+            {assignables.map((p) => (
+              <PastillePersonne
+                key={p.id}
+                actif={v.assigneeId === p.id}
+                onClick={() => maj("assigneeId", p.id)}
+                personne={p}
+                libelle={p.id === ctx.moi.id ? "Moi" : nomAffiche(p)}
+                detail={encadrement ? qualiteDans(ctx, p, v.ongletId) : undefined}
+              />
+            ))}
           </div>
+          {ongletsAOuvrir.length > 0 && (
+            <p role="status" className="mt-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs leading-relaxed text-brume animate-fondu">
+              {nomAffiche(ctx.personnes.find((p) => p.id === v.assigneeId))} n&apos;est pas encore dans{" "}
+              {ongletsAOuvrir.map((id) => nomComplet(ctx.onglets, ctx.onglets.find((o) => o.id === id))).join(", ")}. En enregistrant, cette personne y
+              sera ajoutée comme employé : elle n&apos;y verra que ses propres tâches.
+            </p>
+          )}
           {!encadrement && (
             <p className="mt-2 text-xs text-cendre">Vous pouvez créer des tâches pour vous-même. Votre responsable peut les réassigner.</p>
           )}

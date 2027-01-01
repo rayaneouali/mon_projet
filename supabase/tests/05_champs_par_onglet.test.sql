@@ -18,16 +18,27 @@ select has_column('public', 'taches', 'chef_equipe', 'Colonne « chef d''équipe
 select has_column('public', 'taches', 'adresse_chargement', 'Colonne « adresse de chargement »');
 select has_column('public', 'taches', 'adresse_livraison', 'Colonne « adresse de livraison »');
 select has_column('public', 'taches', 'observations', 'Colonne « observations »');
+select has_column('public', 'taches', 'responsable_site', 'Colonne « responsable de site »');
 
 select results_eq(
   $$ select slug, champs from public.onglets where slug in ('rack', 'poids-leger', 'poids-lourd', 'tp') order by slug $$,
   $$ values
-       ('poids-leger', '{vehicule,chauffeur,code_tournee,observations}'::text[]),
+       ('poids-leger', '{vehicule,chauffeur,code_tournee,responsable_site,observations}'::text[]),
        ('poids-lourd', '{immatriculation,client,adresse,adresse_chargement,adresse_livraison,observations}'::text[]),
-       ('rack',        '{vehicule,client,adresse,chef_equipe}'::text[]),
-       ('tp',          '{immatriculation,client,adresse,adresse_chargement,adresse_livraison,observations}'::text[]) $$,
+       ('rack',        '{vehicule,client,adresse,chef_equipe,observations}'::text[]),
+       ('tp',          '{immatriculation,chauffeur,client,adresse,adresse_chargement,adresse_livraison,observations}'::text[]) $$,
   'Chaque onglet a sa liste de champs, dans l''ordre d''affichage'
 );
+
+select is_empty(
+  $$ select slug from public.onglets where not champs @> '{observations}' $$,
+  'La case « observations » est proposée dans tous les onglets'
+);
+
+insert into public.onglets (slug, nom) values ('onglet-futur', 'Onglet futur');
+select ok((select champs @> '{observations}' from public.onglets where slug = 'onglet-futur'),
+  'Un onglet créé plus tard propose aussi les observations');
+delete from public.onglets where slug = 'onglet-futur';
 
 select throws_ok(
   $$ update public.onglets set champs = '{vehicule,champ_invente}' where slug = 'tp' $$,
@@ -90,6 +101,12 @@ select throws_ok(
   'Ni aucun des autres nouveaux champs'
 );
 
+select throws_ok(
+  $$ update public.taches set responsable_site = 'Moi' where titre = 'T1 assignée à emp.t1' $$,
+  '42501', 'Sur une tâche qui vous a été assignée, vous ne pouvez changer que le statut.',
+  'Ni le responsable de site'
+);
+
 select lives_ok(
   $$ update public.taches set statut = 'en_cours' where titre = 'T1 assignée à emp.t1' $$,
   'Il peut toujours changer le statut de cette tâche'
@@ -111,6 +128,16 @@ select results_eq(
   $$ values ('Consignes du responsable'::text, 'Quai 4'::text) $$,
   'Les valeurs du responsable sont bien enregistrées'
 );
+
+select lives_ok(
+  $$ insert into public.taches (onglet_id, titre, debut, responsable_site)
+     values (tests.onglet('poids-leger'), 'VL avec responsable de site', now(), '  Prénom Nom  ') $$,
+  'Le responsable de site se remplit à la création d''une tâche Poids léger'
+);
+select is((select responsable_site from public.taches where titre = 'VL avec responsable de site'), 'Prénom Nom',
+  'Le responsable de site est enregistré et nettoyé');
+select lives_ok($$ update public.taches set responsable_site = '  ' where titre = 'VL avec responsable de site' $$, 'Il se modifie');
+select is((select responsable_site from public.taches where titre = 'VL avec responsable de site'), null, 'Vide = rien');
 
 select * from finish();
 rollback;

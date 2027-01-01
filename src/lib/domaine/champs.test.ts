@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { champsDeLOnglet, detailsAEnregistrer, detailsDe, detailsRemplis, detailsVides } from "./champs";
 
 const PL = { champs: ["immatriculation", "client", "adresse", "adresse_chargement", "adresse_livraison", "observations"] };
-const VL = { champs: ["vehicule", "chauffeur", "code_tournee", "observations"] };
-const RACK = { champs: ["vehicule", "client", "adresse", "chef_equipe"] };
+const VL = { champs: ["vehicule", "chauffeur", "code_tournee", "responsable_site", "observations"] };
+const TP = { champs: ["immatriculation", "chauffeur", "client", "adresse", "adresse_chargement", "adresse_livraison", "observations"] };
+const RACK = { champs: ["vehicule", "client", "adresse", "chef_equipe", "observations"] };
 
 const tacheVide = {
   vehicule: null,
@@ -17,12 +18,14 @@ const tacheVide = {
   observations: null,
   lieu: null,
   commercial: null,
+  responsable_site: null,
 };
 
 describe("champs propres à chaque onglet", () => {
   it("chaque onglet propose ses champs, dans l'ordre de la base", () => {
-    expect(champsDeLOnglet(VL).map((c) => c.libelle)).toEqual(["Véhicule", "Nom du chauffeur", "Code tournée", "Observations"]);
-    expect(champsDeLOnglet(RACK).map((c) => c.libelle)).toEqual(["Véhicule", "Client", "Adresse", "Chef d'équipe"]);
+    expect(champsDeLOnglet(VL).map((c) => c.libelle)).toEqual(["Véhicule", "Nom du chauffeur", "Code tournée", "Responsable de site", "Observations"]);
+    expect(champsDeLOnglet(RACK).map((c) => c.libelle)).toEqual(["Véhicule", "Client", "Adresse", "Chef d'équipe", "Observations"]);
+    expect(champsDeLOnglet(TP).map((c) => c.libelle).slice(0, 3)).toEqual(["Véhicule (immatriculation)", "Nom du chauffeur", "Client"]);
     expect(champsDeLOnglet(PL).map((c) => c.libelle)).toEqual([
       "Véhicule (immatriculation)",
       "Client",
@@ -46,10 +49,10 @@ describe("champs propres à chaque onglet", () => {
     expect(champsDeLOnglet(PL)[0].colonne).toBe("vehicule");
   });
 
-  it("onglet sans liste (ou avec des noms inconnus) : véhicule, client, adresse", () => {
-    expect(champsDeLOnglet({ champs: [] }).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse"]);
-    expect(champsDeLOnglet({ champs: ["inconnu"] }).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse"]);
-    expect(champsDeLOnglet(null).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse"]);
+  it("onglet sans liste (ou avec des noms inconnus) : véhicule, client, adresse, observations", () => {
+    expect(champsDeLOnglet({ champs: [] }).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse", "observations"]);
+    expect(champsDeLOnglet({ champs: ["inconnu"] }).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse", "observations"]);
+    expect(champsDeLOnglet(null).map((c) => c.colonne)).toEqual(["vehicule", "client", "adresse", "observations"]);
   });
 
   it("à l'enregistrement : champs de l'onglet nettoyés, les autres vidés", () => {

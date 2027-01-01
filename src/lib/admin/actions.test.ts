@@ -61,7 +61,7 @@ function requete(journal: Journal, table: string, resultat: (appels: string[]) =
 type Profil = { est_admin: boolean; actif: boolean; entreprise_id?: string | null };
 
 /** Client « session » factice : qui est connecté, et son profil. Comme la base, il ne montre pas les comptes d'ailleurs. */
-function clientSession(journal: Journal, uid: string | null, profil: Profil | null) {
+function clientSession(journal: Journal, uid: string | null, profil: Profil | null, responsableDe: string[] = [], membresDe: string[] = []) {
   return {
     auth: { getClaims: async () => ({ data: uid ? { claims: { sub: uid } } : null, error: null }) },
     from: (table: string) =>
@@ -71,13 +71,19 @@ function clientSession(journal: Journal, uid: string | null, profil: Profil | nu
           return { data: profil && uid ? { id: uid, entreprise_id: ENTREPRISE, ...profil } : null, error: null };
         }
         if (table === "onglets") return { data: ONGLETS_EN_BASE, error: null };
+        if (table === "acces_onglets" && appels.includes('eq(["role","responsable"])')) {
+          return { data: responsableDe.map((onglet_id) => ({ onglet_id })), error: null };
+        }
+        if (table === "acces_onglets" && appels[0]?.startsWith("select")) return { data: membresDe.map((onglet_id) => ({ onglet_id })), error: null };
         return { data: null, error: null };
       }),
   };
 }
 
+type Existant = { entreprise_id: string | null; id?: string; est_admin?: boolean; actif?: boolean };
+
 /** Client « super-pouvoirs » factice. `existant` : le compte déjà en base pour l'adresse invitée. */
-function clientAdmin(journal: Journal, existant: { entreprise_id: string | null } | null = null) {
+function clientAdmin(journal: Journal, existant: Existant | null = null, active = false) {
   return {
     auth: {
       admin: {
@@ -85,7 +91,7 @@ function clientAdmin(journal: Journal, existant: { entreprise_id: string | null 
           journal.push(`auth.inviteUserByEmail(${email}, ${JSON.stringify(options)})`);
           return { data: { user: { id: AUTRE } }, error: null };
         }),
-        getUserById: vi.fn(async () => ({ data: { user: { id: AUTRE, email: "x@agenda.test", email_confirmed_at: null } }, error: null })),
+        getUserById: vi.fn(async () => ({ data: { user: { id: AUTRE, email: "x@agenda.test", email_confirmed_at: active ? "2027-01-01" : null } }, error: null })),
         updateUserById: vi.fn(async (id: string, attrs: unknown) => {
           journal.push(`auth.updateUserById(${id}, ${JSON.stringify(attrs)})`);
           return { data: {}, error: null };
@@ -279,5 +285,83 @@ describe("l'admin d'une entreprise n'agit jamais sur une autre", () => {
     const acces = journal.findIndex((l) => l.startsWith("acces_onglets.insert"));
     expect(rattachement).toBeGreaterThan(-1);
     expect(acces).toBeGreaterThan(rattachement);
+  });
+});
+
+describe("un responsable ajoute quelqu'un dans ses onglets, et rien de plus", () => {
+  const RESPONSABLE = "a0000000-0000-4000-8000-000000000002";
+  const SECRET = /^auth\.|^admin:|\.(insert|update|upsert|delete)\(/;
+  const ajouter = (ongletId: string, role = "employe") => inviter({ email: "nouveau@agenda.test", nom: "", acces: [{ ongletId, role }] });
+
+  /** Responsable de Poids lourd seulement. */
+  function commeResponsable(existant: Existant | null = null, active = false, membresDe: string[] = []) {
+    vi.mocked(supabaseServeur).mockResolvedValue(
+      clientSession(journal, RESPONSABLE, { est_admin: false, actif: true }, [POIDS_LOURD], membresDe) as never,
+    );
+    vi.mocked(supabaseAdmin).mockReturnValue(clientAdmin(journal, existant, active) as never);
+  }
+
+  it("invite un employé dans son onglet : accès écrit avec SA session, sans pouvoir changer un rôle existant", async () => {
+    commeResponsable();
+    expect(await ajouter(POIDS_LOURD)).toEqual({ ok: true, message: "Invitation envoyée à nouveau@agenda.test." });
+    const ecriture = journal.find((l) => l.startsWith("acces_onglets.upsert"))!;
+    expect(ecriture).toContain(`{"profil_id":"${AUTRE}","onglet_id":"${POIDS_LOURD}","role":"employe"}`);
+    expect(ecriture).toContain('"ignoreDuplicates":true');
+    expect(journal.some((l) => l.startsWith("admin:acces_onglets"))).toBe(false);
+  });
+
+  it.each([
+    ["nommer un responsable, même chez lui", POIDS_LOURD, "responsable", /Seul l'administrateur/],
+    ["ajouter dans un onglet qui n'est pas le sien", ONGLET, "employe", /seulement dans vos onglets/],
+    ["ajouter dans tout Transport quand il n'a que Poids lourd", TRANSPORT, "employe", /seulement dans vos onglets/],
+    ["inventer un rôle admin", POIDS_LOURD, "admin", /Choisissez/],
+  ])("refusé : %s, sans toucher à la clé secrète", async (_, ongletId, role, message) => {
+    commeResponsable();
+    const r = await ajouter(ongletId, role);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreur).toMatch(message);
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+    expect(journal.filter((l) => SECRET.test(l))).toEqual([]);
+  });
+
+  it.each([
+    ["changer un rôle", () => changerRole(AUTRE, POIDS_LOURD, "responsable")],
+    ["retirer un accès", () => changerRole(AUTRE, POIDS_LOURD, null)],
+    ["désactiver un compte", () => changerActivation(AUTRE, false)],
+    ["changer un numéro", () => changerTelephone(AUTRE, "06 12 34 56 78")],
+  ])("refusé : %s", async (_, action) => {
+    commeResponsable();
+    expect(await action()).toEqual({ ok: false, erreur: "Cette action est réservée à l'administrateur." });
+    expect(supabaseAdmin).not.toHaveBeenCalled();
+    expect(journal.filter((l) => SECRET.test(l))).toEqual([]);
+  });
+
+  it("un collègue qui a déjà un compte est ajouté sans nouvel email", async () => {
+    commeResponsable({ id: AUTRE, entreprise_id: ENTREPRISE, est_admin: false, actif: true }, true);
+    expect(await ajouter(POIDS_LOURD)).toEqual({ ok: true, message: "nouveau@agenda.test a déjà un compte : accès ajouté." });
+    expect(journal.some((l) => l.startsWith("auth.inviteUserByEmail"))).toBe(false);
+    expect(journal.some((l) => l.startsWith("acces_onglets.upsert") && l.includes(AUTRE))).toBe(true);
+  });
+
+  it.each([
+    ["d'un admin", { id: ADMIN, entreprise_id: ENTREPRISE, est_admin: true, actif: true }, /administrateur/],
+    ["désactivé", { id: AUTRE, entreprise_id: ENTREPRISE, est_admin: false, actif: false }, /désactivé/],
+    ["d'une autre entreprise", { id: AILLEURS, entreprise_id: AUTRE_ENTREPRISE, est_admin: false, actif: true }, /existe déjà/],
+  ])("le compte %s n'est pas touché", async (_, existant, message) => {
+    commeResponsable(existant, true);
+    const r = await ajouter(POIDS_LOURD);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreur).toMatch(message);
+    expect(journal.filter((l) => /^auth\.|\.(insert|update|upsert)\(/.test(l))).toEqual([]);
+  });
+
+  it("renvoie une invitation à quelqu'un de son onglet, pas aux autres", async () => {
+    commeResponsable(null, false, [POIDS_LOURD]);
+    expect((await renvoyerInvitation(AUTRE)).ok).toBe(true);
+    journal = [];
+    vi.mocked(supabaseAdmin).mockClear();
+    commeResponsable();
+    expect(await renvoyerInvitation(AUTRE)).toEqual({ ok: false, erreur: "Personne inconnue." });
+    expect(supabaseAdmin).not.toHaveBeenCalled();
   });
 });

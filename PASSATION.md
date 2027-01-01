@@ -16,7 +16,7 @@ Document destiné à la personne (ou à l'agent) qui reprend le projet pour l'h�
 | Données + comptes | Supabase : Postgres, Auth (email + mot de passe, invitations), Realtime, règles **RLS** |
 | Autres bibliothèques | FullCalendar 7, Tailwind CSS 4 ; décor en particules dessiné sur un `<canvas>`, sans bibliothèque 3D |
 | Node.js | **20.9 ou plus récent** |
-| État | Fonctionnel et vérifié : 356 tests pgTAP (règles d'accès), 167 tests Vitest, lint, typecheck et build sans erreur |
+| État | Fonctionnel et vérifié : 385 tests pgTAP (règles d'accès), 193 tests Vitest, lint, typecheck et build sans erreur |
 | Hébergement choisi | **Supabase Cloud** pour la base et les comptes (région européenne), dans un projet **séparé** de celui du rayonnage ; le VPS n'héberge que l'application Next.js |
 
 La version mono-activité « rayonnage » vit dans un autre dépôt (`AGENDA_MDC`). Les deux applications ne partagent ni base, ni comptes, ni clés.
@@ -45,7 +45,7 @@ Modèle de données (détail dans `supabase/migrations/`) :
 | `onglets` | Les onglets et sous-onglets (slug, nom, ordre, `parent_id` pour un sous-onglet, `champs` : cases de tâche proposées dans cet onglet). Un onglet s'ajoute avec une ligne SQL (README, section 5). Tâches et accès vont toujours dans un onglet « final » (jamais directement dans Transport). |
 | `profils` | Une ligne par compte (nom, `est_admin`, `actif`), créée automatiquement à la création du compte Auth. |
 | `acces_onglets` | Rôle d'une personne dans un onglet final : `employe` ou `responsable`. |
-| `taches` | Les tâches (onglet, titre, début/fin, statut, urgente, assignée à, créée par, origine, et les cases propres aux onglets : véhicule, client, adresse, chauffeur, code tournée, chef d'équipe, adresses de chargement et de livraison, observations). |
+| `taches` | Les tâches (onglet, titre, début/fin, statut, urgente, assignée à, créée par, origine, et les cases propres aux onglets : véhicule, client, adresse, chauffeur, code tournée, chef d'équipe, adresses de chargement et de livraison, responsable de site, observations). |
 
 ---
 
@@ -83,10 +83,11 @@ supabase/migrations/20261222100000_retrait_comptes_telephone.sql  retire la conn
 supabase/migrations/20261222200000_notifications_push.sql        notifications de rappel : table abonnements_push, rappels par notification d'abord
 supabase/migrations/20261226100000_entreprises.sql                niveau « entreprise » : cloison entre entreprises, publication temps réel de `entreprises`, sans diffusion des suppressions
 supabase/migrations/20261231190000_tp_dans_transport.sql          TP devient un sous-onglet de Transport (une ligne déplacée ; tâches et rôles conservés)
+supabase/migrations/20270101150000_equipe_responsables_et_cases.sql  cases « responsable de site » (Poids léger), chauffeur (TP), observations partout ; un responsable ajoute un employé dans ses onglets
 ```
 
 - Avec **Supabase Cloud** : `npx supabase link --project-ref …` puis `npx supabase db push` (README, section 6a).
-- Avec **Supabase auto-hébergé** : appliquer les 14 fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
+- Avec **Supabase auto-hébergé** : appliquer tous les fichiers dans l'ordre (par exemple avec `psql`) sur la base, ou utiliser `npx supabase db push --db-url postgresql://…`. La migration `onglets_initiaux` ajoute `taches` à la publication `supabase_realtime` si elle existe : vérifier que le temps réel est actif.
 
 ### Ce qu'il ne faut PAS envoyer en production
 
@@ -95,7 +96,7 @@ supabase/migrations/20261231190000_tp_dans_transport.sql          TP devient un 
 
 ### Vérifier les règles d'accès
 
-`npm run db:test` lance les 356 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
+`npm run db:test` lance les 385 tests pgTAP sur un Supabase **local** (Docker). À relancer après toute modification du schéma ou des règles, avant de pousser en production.
 
 ---
 

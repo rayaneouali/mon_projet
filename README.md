@@ -17,18 +17,20 @@ Un nouvel onglet ou sous-onglet s'ajoute avec **une seule ligne en base**.
 
   | Onglet | Cases à remplir |
   | --- | --- |
-  | Rack | véhicule, client, adresse, chef d'équipe |
-  | Transport · Poids léger | véhicule, nom du chauffeur, code tournée, observations |
+  | Rack | véhicule, client, adresse, chef d'équipe, observations |
+  | Transport · Poids léger | véhicule, nom du chauffeur, code tournée, responsable de site, observations |
   | Transport · Poids lourd | véhicule (immatriculation), client, adresse, adresse de chargement, adresse de livraison, observations |
-  | Transport · TP | comme Poids lourd |
+  | Transport · TP | comme Poids lourd, plus le nom du chauffeur |
   | Commercial | client, lieu, nom du commercial, observations |
+
+  La date se choisit dans un **calendrier qui défile** et l'heure dans deux colonnes qui défilent (minutes de 5 en 5) : rien à taper.
 
   La couleur indique l'origine :
   - ◆ violet : créée par l'encadrement ;
   - ◆ ambre : créée par un employé.
 - **Une tâche sur plusieurs jours et plusieurs secteurs** : à la création, « Aussi dans d'autres secteurs » et « Ajouter un autre jour » créent d'un coup une occurrence par jour et par secteur (par exemple 2 jours × Rack + Poids lourd = 4 occurrences), liées entre elles (icône 🔗). Chaque occurrence a son propre statut et sa propre personne assignée ; la fiche liste les autres occurrences, et la suppression propose de tout supprimer.
 - **Rappels** des tâches urgentes : 24 h puis 1 h avant le début, à la personne assignée (sinon aux responsables de l'onglet). D'abord par **notification** (gratuite : bouton « Activer les notifications » dans « Mon profil »), et par **SMS** seulement en secours. Chacun saisit son portable dans « Mon profil » et peut couper les SMS ; l'admin peut saisir les numéros dans Équipe. Envoi par OVHcloud SMS (voir PASSATION.md).
-- **Équipe** (admin) : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
+- **Équipe** : un **responsable** voit les personnes de ses onglets et peut en **ajouter** (par email, toujours comme employé, seulement dans ses onglets). L'**admin** peut tout y faire : inviter par email, changer un rôle en un clic (y compris sur **tout Transport** d'un coup), retirer un accès, désactiver ou réactiver un compte.
 - Interface en français, heures de **Paris** (même sur un téléphone réglé sur un autre fuseau), installable sur l'écran d'accueil du téléphone : une bannière montre comment faire sur iPhone et iPad (Safari ne le propose jamais de lui-même) et donne un bouton « Installer » sur Android ; les emails d'invitation et de mot de passe le rappellent.
 
 Technique : Next.js 16 (App Router) + TypeScript, Supabase (Postgres, Auth, RLS), FullCalendar, Tailwind CSS. Le tout tient dans l'offre gratuite de Supabase.
@@ -56,10 +58,10 @@ Les rôles se donnent **onglet par onglet** : une personne peut être responsabl
 |                            | Admin                    | Responsable de l'onglet                 | Employé de l'onglet                                                                 |
 | -------------------------- | ------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------- |
 | Voir les tâches            | tout, dans tous les onglets | toutes les tâches de son onglet      | seulement celles **qui lui sont assignées** ou **qu'il a créées**                     |
-| Créer une tâche            | partout, pour n'importe qui | dans son onglet, pour un membre de l'onglet | dans son onglet, pour **lui-même** (ou sans personne assignée)                  |
+| Créer une tâche            | partout, pour un membre de l'onglet, un autre admin ou un responsable d'un autre onglet (qui est alors ajouté à l'onglet comme employé, pour pouvoir voir sa tâche) | dans son onglet, pour un membre de l'onglet | dans son onglet, pour **lui-même** (ou sans personne assignée)                  |
 | Modifier une tâche         | tout                     | toutes les tâches de son onglet         | entièrement : ses propres tâches. Seulement le **statut** : les tâches qu'on lui a assignées |
 | Supprimer une tâche        | partout                  | dans son onglet                         | jamais (il la passe en « annulée »)                                                  |
-| Espace **Équipe**          | ✅                        | ❌                                       | ❌                                                                                    |
+| Espace **Équipe**          | ✅                        | voir ses onglets et y ajouter un employé |                                     | ❌                                                                                    |
 | Changer un rôle / un accès | ✅                        | ❌                                       | ❌ (ni le sien, ni celui des autres)                                                  |
 
 Autres règles :
@@ -160,7 +162,7 @@ npm run db:stop
 
 Supabase doit être démarré pour les tests de la base.
 
-**Tests des règles d'accès (RLS)** : 356 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
+**Tests des règles d'accès (RLS)** : 385 tests pgTAP, exécutés dans Postgres avec les vrais comptes et les vraies règles.
 
 ```bash
 npm run db:test
@@ -174,6 +176,7 @@ Ils vérifient notamment :
 - un responsable voit **tout son onglet**, mais **rien** de l'autre ;
 - aucune tâche et aucun accès ne peuvent être mis directement sur Transport, même par l'admin ;
 - **seul l'admin** accède aux fonctions admin : gérer les accès, voir toute l'équipe ;
+- un responsable peut **ajouter un employé dans ses onglets**, mais ni nommer un responsable, ni changer ou retirer un accès, ni toucher à un autre onglet ;
 - un employé ne peut **ni changer son rôle, ni s'ajouter à un onglet**, ni se déclarer admin ;
 - un employé ne modifie que le statut d'une tâche qu'on lui a assignée, et ne supprime rien ;
 - « créée par » et l'origine ne peuvent pas être falsifiées ;
@@ -181,7 +184,7 @@ Ils vérifient notamment :
 - un compte désactivé ou un visiteur non connecté ne voit rien ;
 - une tâche sur plusieurs secteurs est créée en entier ou pas du tout (un secteur interdit annule tout), et le lien entre occurrences ne peut pas être modifié.
 
-**Tests de l'application** : 167 tests Vitest.
+**Tests de l'application** : 193 tests Vitest.
 
 ```bash
 npm test
@@ -189,7 +192,7 @@ npm test
 
 Ils vérifient que :
 
-- chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète ;
+- chaque action de l'espace Équipe est refusée à un non-admin, avant tout appel à la clé secrète (sauf l'ajout d'un employé par un responsable, dans ses onglets) ;
 - la clé secrète n'apparaît que dans un seul fichier, réservé au serveur ;
 - aucun composant du navigateur n'importe ce fichier.
 
@@ -280,13 +283,13 @@ Exemple : ajouter une activité « Location », puis un sous-onglet « Frigorifi
 
 4. Dans **Équipe**, donner un rôle aux personnes concernées. Un nouveau sous-onglet n'est visible que de l'admin tant que personne n'y a de rôle.
 
-Par défaut, un nouvel onglet propose les cases véhicule, client et adresse. Pour lui donner les siennes, ajouter une ligne dans la même migration, par exemple :
+Par défaut, un nouvel onglet propose les cases véhicule, client, adresse et observations. Pour lui donner les siennes, ajouter une ligne dans la même migration, par exemple :
 
    ```sql
    update public.onglets set champs = '{vehicule,client,observations}' where slug = 'location';
    ```
 
-   Cases disponibles : `vehicule` (ou `immatriculation`, même case présentée comme une plaque), `client`, `adresse`, `chauffeur`, `code_tournee`, `chef_equipe`, `adresse_chargement`, `adresse_livraison`, `observations`.
+   Cases disponibles : `vehicule` (ou `immatriculation`, même case présentée comme une plaque), `client`, `adresse`, `chauffeur`, `code_tournee`, `chef_equipe`, `adresse_chargement`, `adresse_livraison`, `lieu`, `commercial`, `responsable_site`, `observations`. Garder `observations` partout.
 
 Rien d'autre à faire : l'onglet apparaît avec sa propre couleur, son calendrier, sa colonne dans l'espace Équipe et sa place sur l'accueil. Un sous-onglet apparaît dans le filtre de son onglet et dans le détail de sa colonne Équipe. Les règles d'accès s'appliquent automatiquement.
 
@@ -439,7 +442,7 @@ supabase/
     …_taches_liees.sql           une tâche sur plusieurs jours / secteurs (groupe_id)
     …_tp_dans_transport.sql      TP, d'abord onglet à part, devient un sous-onglet de Transport
     …_comptes_telephone.sql      (annulée par …_retrait_comptes_telephone.sql : plus d'invitation ni de connexion par SMS)
-  tests/                      les 356 tests pgTAP des règles d'accès
+  tests/                      les 385 tests pgTAP des règles d'accès
   seed.sql                    les données de démonstration (local uniquement)
   templates/                  les emails en français
 scripts/creer-admin.mjs       création du premier admin
@@ -474,6 +477,6 @@ src/
    - Un test vérifie aussi que la clé n'est lue nulle part ailleurs.
    - Elle ne sert qu'à deux choses : envoyer une invitation, et bloquer ou débloquer la connexion d'un compte désactivé.
 5. **Espace Équipe : double contrôle.**
-   - Chaque action serveur commence par `exigerAdmin()`, qui relit le profil de la personne avec **sa propre session**.
-   - Les changements d'accès sont ensuite écrits avec cette même session : la RLS revérifie donc que c'est bien un admin.
+   - Chaque action serveur commence par `exigerAdmin()`, qui relit le profil de la personne avec **sa propre session**. Deux exceptions, ouvertes aux responsables dans leurs onglets : ajouter un employé et renvoyer une invitation (`exigerGestionEquipe()`).
+   - Les changements d'accès sont ensuite écrits avec cette même session : la RLS revérifie donc les droits (admin, ou ajout d'un employé par un responsable chez lui).
 6. **Compte désactivé** : la RLS ne lui montre plus rien, et Supabase Auth bloque sa connexion.

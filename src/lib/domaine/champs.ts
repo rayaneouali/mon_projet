@@ -22,6 +22,7 @@ export const COLONNES_DETAILS = [
   "observations",
   "lieu",
   "commercial",
+  "responsable_site",
 ] as const;
 
 export type ColonneDetail = (typeof COLONNES_DETAILS)[number];
@@ -72,6 +73,14 @@ export const CHAMPS = {
   },
   lieu: { colonne: "lieu", libelle: "Lieu", exemple: "Lieu du rendez-vous", nature: "adresse", icone: "adresse", longueurMax: 300 },
   commercial: { colonne: "commercial", libelle: "Nom du commercial", exemple: "Prénom Nom", nature: "texte", icone: "commercial", longueurMax: 120 },
+  responsable_site: {
+    colonne: "responsable_site",
+    libelle: "Responsable de site",
+    exemple: "Prénom Nom",
+    nature: "texte",
+    icone: "equipe",
+    longueurMax: 120,
+  },
   observations: {
     colonne: "observations",
     libelle: "Observations",
@@ -85,7 +94,7 @@ export const CHAMPS = {
 export type CleChamp = keyof typeof CHAMPS;
 
 /** Champs par défaut d'un onglet dont la liste serait vide ou inconnue. */
-export const CHAMPS_PAR_DEFAUT: CleChamp[] = ["vehicule", "client", "adresse"];
+export const CHAMPS_PAR_DEFAUT: CleChamp[] = ["vehicule", "client", "adresse", "observations"];
 
 function estCleChamp(c: string): c is CleChamp {
   return c in CHAMPS;

@@ -15,6 +15,9 @@ export type TacheLigne = Tables["taches"]["Row"];
 /** Une personne telle qu'affichée (nom ou, à défaut, email). */
 export type PersonneResume = Pick<Profil, "id" | "nom" | "email">;
 
+/** Une personne à qui on peut assigner : on sait aussi si elle est admin et si son compte est actif. */
+export type Personne = PersonneResume & Pick<Profil, "est_admin" | "actif">;
+
 /** Une tâche avec son onglet, son assigné et son créateur. */
 export type Tache = TacheLigne & {
   /** Avec sa liste de champs (voir champs.ts). */
@@ -31,7 +34,7 @@ export type Contexte = {
   /** Mon rôle dans chaque onglet (id d'onglet → rôle). Vide pour l'admin. */
   mesRoles: Record<string, Role>;
   /** Les personnes que je peux voir (pour afficher les noms et assigner). */
-  personnes: PersonneResume[];
+  personnes: Personne[];
   /** Les accès que je peux voir (pour savoir qui est membre de quel onglet). */
   acces: Pick<Acces, "profil_id" | "onglet_id" | "role">[];
 };
@@ -53,6 +56,7 @@ export type SaisieTache = {
   observations: string | null;
   lieu: string | null;
   commercial: string | null;
+  responsable_site: string | null;
   /** Occurrences d'une même tâche (plusieurs jours / secteurs) : même valeur. Fixé à la création. */
   groupe_id?: string | null;
   statut: Statut;
